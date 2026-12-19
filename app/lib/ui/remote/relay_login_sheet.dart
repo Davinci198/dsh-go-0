@@ -6,6 +6,7 @@ import '../../state/hosts_state.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/theme.dart';
+import '../common/secure_window_scope.dart';
 
 /// Select a self-hosted DSH Remote server or sign in with email and password.
 /// Returns true only after password sign-in, not after selecting a server.
@@ -119,15 +120,17 @@ class _SelfHostedLoginSheetState extends ConsumerState<SelfHostedLoginSheet> {
                       autofillHints: const [AutofillHints.email],
                       decoration: InputDecoration(labelText: l10n.remoteEmail),
                     ),
-                    TextField(
-                      controller: _password,
-                      obscureText: true,
-                      obscuringCharacter: '•',
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _login(),
-                      decoration: InputDecoration(labelText: l10n.remotePassword),
+                    SecureWindowScope(
+                      child: TextField(
+                        controller: _password,
+                        obscureText: true,
+                        obscuringCharacter: '•',
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => _login(),
+                        decoration: InputDecoration(labelText: l10n.remotePassword),
+                      ),
                     ),
                     if (_error case final e?) Text(e, style: theme.textTheme.bodySmall?.copyWith(color: colors.danger)),
                     FilledButton(

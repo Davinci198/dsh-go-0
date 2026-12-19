@@ -53,6 +53,7 @@ import '../theme/theme.dart';
 import 'agent_api_keys_page.dart';
 import 'agent_sign_in_page.dart' show AgentCodePill, AgentRowSpinner;
 import 'model_channels_page.dart';
+import '../common/secure_window_scope.dart';
 
 /// An agent whose sign-in is a list of services rather than one account.
 bool agentSignsInPerService(String backend) => backend == 'acp:pi';
@@ -711,29 +712,32 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
       trailing: prompt.type == 'text'
           ? null
           : FormSmallButton(label: l10n.commonPaste, onPressed: _submitting ? null : () => unawaited(_paste())),
-      child: TextField(
-        controller: _answer,
-        enabled: !_submitting,
-        autofocus: true,
-        style: AppType.mono(size: 15, color: scheme.onSurface, height: 1.4),
-        autocorrect: false,
-        enableIMEPersonalizedLearning: false,
-        keyboardType: secret ? TextInputType.text : TextInputType.url,
-        textInputAction: TextInputAction.done,
-        onChanged: (_) => setState(() => _answerError = null),
-        onSubmitted: (value) {
-          if (!_submitting && (prompt.type == 'text' || value.trim().isNotEmpty)) unawaited(_submit(value.trim()));
-        },
-        decoration: InputDecoration(
-          hintText: prompt.placeholder,
-          error: _answerError == null ? null : const SizedBox.shrink(),
-          suffixIcon: secret
-              ? IconButton(
-                  tooltip: _answer.masked ? l10n.engineFieldShow : l10n.commonHide,
-                  icon: Icon(_answer.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                  onPressed: () => setState(() => _answer.masked = !_answer.masked),
-                )
-              : null,
+      child: SecureWindowScope(
+        enabled: secret,
+        child: TextField(
+          controller: _answer,
+          enabled: !_submitting,
+          autofocus: true,
+          style: AppType.mono(size: 15, color: scheme.onSurface, height: 1.4),
+          autocorrect: false,
+          enableIMEPersonalizedLearning: false,
+          keyboardType: secret ? TextInputType.text : TextInputType.url,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() => _answerError = null),
+          onSubmitted: (value) {
+            if (!_submitting && (prompt.type == 'text' || value.trim().isNotEmpty)) unawaited(_submit(value.trim()));
+          },
+          decoration: InputDecoration(
+            hintText: prompt.placeholder,
+            error: _answerError == null ? null : const SizedBox.shrink(),
+            suffixIcon: secret
+                ? IconButton(
+                    tooltip: _answer.masked ? l10n.engineFieldShow : l10n.commonHide,
+                    icon: Icon(_answer.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                    onPressed: () => setState(() => _answer.masked = !_answer.masked),
+                  )
+                : null,
+          ),
         ),
       ),
     );

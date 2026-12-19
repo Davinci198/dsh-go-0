@@ -24,6 +24,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'field_row.dart';
 import 'schema_fields.dart';
+import '../common/secure_window_scope.dart';
 
 /// Content of a field sheet: title bar, body, the action row; lifted above
 /// the keyboard.
@@ -982,34 +983,36 @@ class _SecretFieldSheetState extends State<SecretFieldSheet> with FieldPaste<Sec
         primary: save,
       ),
       children: [
-        TextField(
-          key: const ValueKey('secret-input'),
-          controller: _controller,
-          autofocus: widget.writable,
-          enabled: widget.writable && !_busy,
-          obscureText: _obscure,
-          obscuringCharacter: '•',
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          keyboardType: TextInputType.visiblePassword,
-          onChanged: (_) => setState(() => _error = null),
-          decoration: InputDecoration(
-            hintText: widget.configured ? '••••••••' : 'sk-…',
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: l10n.commonPaste,
-                  icon: const Icon(AppIcons.paste, size: 20),
-                  onPressed: widget.writable && !_busy ? () => unawaited(_paste()) : null,
-                ),
-                IconButton(
-                  tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
-                  icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ],
+        SecureWindowScope(
+          child: TextField(
+            key: const ValueKey('secret-input'),
+            controller: _controller,
+            autofocus: widget.writable,
+            enabled: widget.writable && !_busy,
+            obscureText: _obscure,
+            obscuringCharacter: '•',
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            keyboardType: TextInputType.visiblePassword,
+            onChanged: (_) => setState(() => _error = null),
+            decoration: InputDecoration(
+              hintText: widget.configured ? '••••••••' : 'sk-…',
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: l10n.commonPaste,
+                    icon: const Icon(AppIcons.paste, size: 20),
+                    onPressed: widget.writable && !_busy ? () => unawaited(_paste()) : null,
+                  ),
+                  IconButton(
+                    tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
+                    icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

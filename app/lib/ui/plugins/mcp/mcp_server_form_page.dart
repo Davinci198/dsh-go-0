@@ -27,6 +27,7 @@ import '../connector_accounts.dart';
 import 'custom_mcp_errors.dart';
 import 'mcp_probe.dart';
 import 'mcp_server_advanced_page.dart';
+import '../../common/secure_window_scope.dart';
 
 /// Names that hold a secret: their environment rows start out as secrets.
 final _secretName = RegExp('key|token|secret|passw|auth|credential|cookie', caseSensitive: false);
@@ -749,26 +750,29 @@ class _SecretFieldState extends State<_SecretField> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final secret = widget.secret;
-    return TextField(
-      controller: widget.controller,
-      enabled: widget.enabled,
-      style: widget.style,
-      obscureText: secret && _obscure,
-      obscuringCharacter: '•',
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: !secret,
-      keyboardType: secret ? TextInputType.visiblePassword : TextInputType.text,
-      onChanged: widget.onChanged,
-      decoration: InputDecoration(
-        error: widget.error ? const SizedBox.shrink() : null,
-        suffixIcon: secret
-            ? IconButton(
-                tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
-                icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              )
-            : null,
+    return SecureWindowScope(
+      enabled: secret,
+      child: TextField(
+        controller: widget.controller,
+        enabled: widget.enabled,
+        style: widget.style,
+        obscureText: secret && _obscure,
+        obscuringCharacter: '•',
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: !secret,
+        keyboardType: secret ? TextInputType.visiblePassword : TextInputType.text,
+        onChanged: widget.onChanged,
+        decoration: InputDecoration(
+          error: widget.error ? const SizedBox.shrink() : null,
+          suffixIcon: secret
+              ? IconButton(
+                  tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
+                  icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                )
+              : null,
+        ),
       ),
     );
   }

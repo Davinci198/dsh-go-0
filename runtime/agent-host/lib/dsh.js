@@ -12,6 +12,7 @@ import { CliEnvironmentManager, dedupePathEntries, injectNodeDir, pathKeyOf, res
 import { installPackages } from './agents/package-install.js';
 
 const PACKAGE = '@deepseek-ai/dsh';
+const PACKAGE_VERSION = '0.3.0-rc.2';
 const WINDOWS = process.platform === 'win32';
 const TASKKILL = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
 const TASKLIST = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe');
@@ -573,7 +574,7 @@ export function createDsh({ dataRoot, home = homedir(), env, cliEnv: sharedCliEn
     restart,
     install: async () => {
       const effectiveEnv = await resolveEnv(false);
-      installing ??= installPackages([{ name: PACKAGE, version: 'latest' }], { global: true, env: effectiveEnv }).finally(() => { installing = undefined; });
+      installing ??= installPackages([{ name: PACKAGE, version: PACKAGE_VERSION }], { global: true, env: effectiveEnv }).finally(() => { installing = undefined; });
       const result = await installing;
       if (result.code !== 0) throw Object.assign(new Error(`installing DSH failed: ${result.tail.slice(-3).join(' ')}`), { code: 'install-failed' });
       versionCache = undefined;

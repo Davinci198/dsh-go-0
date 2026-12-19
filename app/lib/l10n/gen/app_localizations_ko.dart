@@ -26703,11 +26703,11 @@ class L10nKo extends L10n {
       '엔진이 기기에서 실행된다고 해서 모델이 오프라인으로 동작하는 것은 아니에요. 클라우드 모델, 원격 호스트, 서드파티 플러그인은 해당 서비스로 데이터를 전송할 수 있으며, 화면 읽기 등의 기능을 켜면 화면 내용이 선택한 모델로 전달될 수 있어요.';
 
   @override
-  String get shellUsagePrivacyStats => '익명 사용 통계는 기본적으로 켜져 있으며 대화, 파일, 계정 정보는 포함되지 않아요. \'설정 › 개인정보 및 공유\'에서 끌 수 있어요.';
+  String get shellUsagePrivacyStats => '익명 사용 통계는 기본적으로 꺼져 있으며 대화, 파일, 계정 정보는 포함되지 않아요. \'설정 › 개인정보 및 공유\'에서 켤 수 있어요.';
 
   @override
   String get shellUsagePrivacyAndroid =>
-      '익명 통계를 꺼도 Android에서는 기본 일일 활성 수가 집계돼요. 텍스트 인식과 QR 페어링은 Google ML Kit를 사용하며, 이 스위치와 무관하게 SDK 자체 지표를 Google에 전송할 수 있어요.';
+      '텍스트 인식과 QR 페어링은 Google ML Kit를 사용하며, 이 스위치와 무관하게 SDK 자체 지표를 Google에 전송할 수 있어요.';
 
   @override
   String get shellSearchChats => '채팅 검색';
@@ -34170,13 +34170,13 @@ class L10nKo extends L10n {
       '기능 사용 횟수, 토큰 사용량, 기기/버전 정보만 집계하며 대화, 캐릭터 카드, 파일, 계정은 포함되지 않아요. Google ML Kit SDK 통계에는 영향을 주지 않아요.';
 
   @override
-  String get usageNoticeBody => '대화나 개인 정보는 포함되지 않으며 언제든 끌 수 있어요';
+  String get usageNoticeBody => '대화나 개인 정보는 포함되지 않으며, 켜지 않으면 전송되지 않아요.';
 
   @override
   String get usageUpgradeNotice => 'DSH Go를 더 좋게 만들기 위해 익명 사용 통계 기능이 추가되었어요.\n대화나 개인 정보는 포함되지 않아요.';
 
   @override
-  String get usageV4Welcome => '일별 기능 및 토큰 사용량만 집계하며 대화는 포함되지 않아요. 언제든 끌 수 있어요.';
+  String get usageV4Welcome => '일별 기능 및 토큰 사용량만 집계하며 대화는 포함되지 않아요. 켜지 않으면 전송되지 않아요.';
 
   @override
   String get usageV4Notice => '일별 기능 사용량, 토큰 수, 오류 현황만 집계하며 대화는 포함되지 않아요.';
@@ -34188,7 +34188,7 @@ class L10nKo extends L10n {
   String get usageUpgradeOff => '끄기';
 
   @override
-  String get usageStatsAndroidFooter => '익명 기능 통계를 전송해요(대화, 파일, 계정 제외). 끄면 Android에서는 기본 일일 활성 수만 집계해요.';
+  String get usageStatsAndroidFooter => '익명 기능 통계를 전송해요(대화, 파일, 계정 제외). 기본적으로 꺼져 있으며, 끈 상태에서는 아무것도 수집하거나 전송하지 않아요.';
 
   @override
   String viewArtifactSaved(String value) {

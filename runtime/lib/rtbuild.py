@@ -798,24 +798,73 @@ def read_deb(path):
     return _decompress(ctl[0], members[ctl[0]]), _decompress(data[0], members[data[0]])
 
 
+def _under_dir(root, path):
+    return path == root or path.startswith(root + os.sep)
+
+
+def _extract_parent(outdir_real, dest, member):
+    """Returns dest's parent after proving its real path stays under outdir."""
+    parent = os.path.dirname(dest)
+    # Follow any already present prefix before creating directories so a
+    # symlink planted by an earlier member cannot redirect makedirs.
+    probe = parent
+    while not os.path.lexists(probe):
+        ancestor = os.path.dirname(probe)
+        if ancestor == probe:
+            break
+        probe = ancestor
+    if not _under_dir(outdir_real, os.path.realpath(probe)):
+        sys.exit("unsafe member " + member.name)
+    os.makedirs(parent, exist_ok=True)
+    if not _under_dir(outdir_real, os.path.realpath(parent)):
+        sys.exit("unsafe member " + member.name)
+    return parent
+
+
 def cmd_deb_extract(args):
     _, body = read_deb(args.deb)
     os.makedirs(args.outdir, exist_ok=True)
+    outdir_real = os.path.realpath(args.outdir)
     with tarfile.open(fileobj=io.BytesIO(body), mode="r:") as t:
         for m in t.getmembers():
-            clean = posixpath.normpath(m.name.lstrip("./"))
-            if clean.startswith("..") or clean.startswith("/"):
+            clean = posixpath.normpath(m.name)
+            if clean == ".":
+                if not m.isdir():
+                    sys.exit("unsafe member " + m.name)
+                continue
+            if clean.startswith("/") or "\\" in clean or "\x00" in clean or ".." in clean.split("/"):
                 sys.exit("unsafe member " + m.name)
-            dest = os.path.join(args.outdir, clean)
+            dest = os.path.join(args.outdir, *clean.split("/"))
             if m.isdir():
+                if os.path.islink(dest):
+                    sys.exit("unsafe member " + m.name)
+                _extract_parent(outdir_real, dest, m)
                 os.makedirs(dest, exist_ok=True)
+                if not _under_dir(outdir_real, os.path.realpath(dest)):
+                    sys.exit("unsafe member " + m.name)
             elif m.isfile():
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                _extract_parent(outdir_real, dest, m)
+                if os.path.isdir(dest) and not os.path.islink(dest):
+                    sys.exit("unsafe member " + m.name)
+                if os.path.islink(dest):
+                    os.unlink(dest)
+                source = t.extractfile(m)
+                if source is None:
+                    sys.exit("malformed member " + m.name)
                 with open(dest, "wb") as out:
-                    out.write(t.extractfile(m).read())
+                    out.write(source.read())
                 os.chmod(dest, (m.mode & 0o755) | 0o600)
             elif m.issym():
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                parent = _extract_parent(outdir_real, dest, m)
+                if not m.linkname or "\x00" in m.linkname or os.path.isabs(m.linkname):
+                    sys.exit("unsafe symlink " + m.name)
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(clean), m.linkname))
+                if target == ".." or target.startswith("../") or target.startswith("/"):
+                    sys.exit("unsafe symlink " + m.name)
+                if not _under_dir(outdir_real, os.path.realpath(os.path.join(parent, m.linkname))):
+                    sys.exit("unsafe symlink " + m.name)
+                if os.path.isdir(dest) and not os.path.islink(dest):
+                    sys.exit("unsafe member " + m.name)
                 if os.path.lexists(dest):
                     os.unlink(dest)
                 os.symlink(m.linkname, dest)

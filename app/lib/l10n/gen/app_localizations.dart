@@ -48614,13 +48614,13 @@ abstract class L10n {
   /// No description provided for @shellUsagePrivacyStats.
   ///
   /// In zh, this message translates to:
-  /// **'匿名统计默认开启，不含对话、文件和账号信息，可在「设置 › 隐私与分享」关闭。'**
+  /// **'匿名统计默认关闭，不含对话、文件和账号信息，可在「设置 › 隐私与分享」开启。'**
   String get shellUsagePrivacyStats;
 
   /// No description provided for @shellUsagePrivacyAndroid.
   ///
   /// In zh, this message translates to:
-  /// **'关闭匿名统计后，Android 仍会上报基础日活。文字识别与扫码配对使用 Google ML Kit，其 SDK 可能独立向 Google 上报统计，不受本开关控制。'**
+  /// **'文字识别与扫码配对使用 Google ML Kit，其 SDK 可能独立向 Google 上报统计，不受本开关控制。'**
   String get shellUsagePrivacyAndroid;
 
   /// No description provided for @shellSearchChats.
@@ -62138,7 +62138,7 @@ abstract class L10n {
   /// No description provided for @usageNoticeBody.
   ///
   /// In zh, this message translates to:
-  /// **'不含对话和个人信息，可随时关闭'**
+  /// **'不含对话和个人信息，默认关闭，开启后才会收集和发送。'**
   String get usageNoticeBody;
 
   /// No description provided for @usageUpgradeNotice.
@@ -62150,7 +62150,7 @@ abstract class L10n {
   /// No description provided for @usageV4Welcome.
   ///
   /// In zh, this message translates to:
-  /// **'按日汇总功能与模型用量，不含对话，可随时关闭。'**
+  /// **'按日汇总功能与模型用量，不含对话，开启后才会收集和发送。'**
   String get usageV4Welcome;
 
   /// No description provided for @usageV4Notice.
@@ -62174,7 +62174,7 @@ abstract class L10n {
   /// No description provided for @usageStatsAndroidFooter.
   ///
   /// In zh, this message translates to:
-  /// **'上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。'**
+  /// **'上报匿名功能统计（不含对话、文件和账号）。默认关闭，关闭时不收集也不发送任何数据。'**
   String get usageStatsAndroidFooter;
 
   /// No description provided for @viewArtifactSaved.

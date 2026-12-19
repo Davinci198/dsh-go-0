@@ -25,6 +25,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'remote_speech_settings.dart';
 import 'settings_widgets.dart';
+import '../common/secure_window_scope.dart';
 
 String voiceModeLabel(L10n l10n, VoiceMode mode) => switch (mode) {
   VoiceMode.auto => l10n.voiceModeAuto,
@@ -342,26 +343,29 @@ class _CloudAsrFormState extends ConsumerState<_CloudAsrForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget field(TextEditingController c, String hint, {bool secret = false, bool url = false}) => TextField(
-      controller: c,
-      // Not before the saved values are in: they would replace what was typed.
-      enabled: _filled,
-      onChanged: (_) => _edited(),
-      obscureText: secret && _obscure,
-      obscuringCharacter: '•',
-      autocorrect: false,
-      enableSuggestions: !secret,
-      enableIMEPersonalizedLearning: !secret,
-      keyboardType: secret ? TextInputType.visiblePassword : (url ? TextInputType.url : TextInputType.text),
-      decoration: InputDecoration(
-        hintText: hint,
-        suffixIcon: secret
-            ? IconButton(
-                tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
-                icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              )
-            : null,
+    Widget field(TextEditingController c, String hint, {bool secret = false, bool url = false}) => SecureWindowScope(
+      enabled: secret,
+      child: TextField(
+        controller: c,
+        // Not before the saved values are in: they would replace what was typed.
+        enabled: _filled,
+        onChanged: (_) => _edited(),
+        obscureText: secret && _obscure,
+        obscuringCharacter: '•',
+        autocorrect: false,
+        enableSuggestions: !secret,
+        enableIMEPersonalizedLearning: !secret,
+        keyboardType: secret ? TextInputType.visiblePassword : (url ? TextInputType.url : TextInputType.text),
+        decoration: InputDecoration(
+          hintText: hint,
+          suffixIcon: secret
+              ? IconButton(
+                  tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
+                  icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                )
+              : null,
+        ),
       ),
     );
     return SettingsSection(

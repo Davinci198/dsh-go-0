@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import '../protocol/control.dart';
@@ -101,6 +102,12 @@ class WebRtcTransport implements LeaseAwareTransport {
   bool _dataChannelOpened = false;
   bool _answered = false;
   final List<JsonMap> _remoteCandidates = [];
+  int _remoteCandidateBytes = 0;
+
+  /// Pre-answer trickle ICE candidates are buffered until the Host's answer
+  /// arrives; bounded so a hostile Host cannot grow the queue without limit.
+  static const int _maxRemoteIceCandidates = 64;
+  static const int _maxRemoteIceCandidateBytes = 64 * 1024;
 
   /// Local candidates the stack produced before the offer went out: the Host
   /// drops ICE for a connection it has no offer for.
@@ -343,6 +350,13 @@ class WebRtcTransport implements LeaseAwareTransport {
         if (_answered) {
           unawaited(peer.addIceCandidate(candidate).catchError((Object _) {}));
         } else {
+          final bytes = utf8.encode(jsonEncode(candidate)).length;
+          if (_remoteCandidates.length >= _maxRemoteIceCandidates ||
+              _remoteCandidateBytes + bytes > _maxRemoteIceCandidateBytes) {
+            _failCandidateBacklog();
+            return;
+          }
+          _remoteCandidateBytes += bytes;
           _remoteCandidates.add(candidate);
         }
       default:
@@ -372,10 +386,29 @@ class WebRtcTransport implements LeaseAwareTransport {
     _answered = true;
     final buffered = [..._remoteCandidates];
     _remoteCandidates.clear();
+    _remoteCandidateBytes = 0;
     for (final candidate in buffered) {
       if (_closed) return;
       // A candidate the stack refuses is skipped; ICE uses the others.
       await peer.addIceCandidate(candidate).catchError((Object _) {});
+    }
+  }
+
+  void _failCandidateBacklog() {
+    _remoteCandidates.clear();
+    _remoteCandidateBytes = 0;
+    const error = WebRtcUnavailable('Too many ICE candidates arrived before the answer.');
+    final opening = _opening;
+    if (opening != null && !opening.isCompleted) {
+      opening.completeError(error);
+    } else {
+      _fail(
+        const RemoteTransportClosed(
+          'INVALID_MESSAGE',
+          'Too many ICE candidates arrived before the answer.',
+          retryable: false,
+        ),
+      );
     }
   }
 
@@ -481,6 +514,8 @@ class WebRtcTransport implements LeaseAwareTransport {
 
   void _release({bool closeControl = true}) {
     _control.onSignal = null;
+    _remoteCandidates.clear();
+    _remoteCandidateBytes = 0;
     _incoming.reset();
     _outgoing.reset();
     // Native failure and negotiation abort can both release the same attempt.

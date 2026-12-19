@@ -23,6 +23,7 @@ import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../common/secure_window_scope.dart';
 
 class TavernChannelsPage extends ConsumerWidget {
   const TavernChannelsPage({super.key});
@@ -361,21 +362,23 @@ class _TavernChannelEditPageState extends ConsumerState<TavernChannelEditPage> {
                       FormSmallButton(label: l10n.commonPaste, onPressed: () => unawaited(_paste())),
                     ],
                   ),
-                  child: TextField(
-                    key: const ValueKey('tavern-channel-key'),
-                    controller: _key,
-                    obscureText: _obscure,
-                    obscuringCharacter: '•',
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    enableIMEPersonalizedLearning: false,
-                    keyboardType: TextInputType.visiblePassword,
-                    decoration: InputDecoration(
-                      hintText: _keyStored ? '••••••••' : 'sk-…',
-                      suffixIcon: IconButton(
-                        tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
-                        icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                        onPressed: () => setState(() => _obscure = !_obscure),
+                  child: SecureWindowScope(
+                    child: TextField(
+                      key: const ValueKey('tavern-channel-key'),
+                      controller: _key,
+                      obscureText: _obscure,
+                      obscuringCharacter: '•',
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      enableIMEPersonalizedLearning: false,
+                      keyboardType: TextInputType.visiblePassword,
+                      decoration: InputDecoration(
+                        hintText: _keyStored ? '••••••••' : 'sk-…',
+                        suffixIcon: IconButton(
+                          tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
+                          icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
                       ),
                     ),
                   ),

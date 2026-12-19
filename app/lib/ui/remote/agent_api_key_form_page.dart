@@ -25,6 +25,7 @@ import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../common/secure_window_scope.dart';
 
 /// Where a key can point. Base URLs and models are the ones each vendor's own
 /// Claude / Codex guide sets; [name] is how the Host lists the key.
@@ -350,24 +351,26 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
                         label: l10n.commonPaste,
                         onPressed: _saving ? null : () => unawaited(_paste()),
                       ),
-                      child: TextField(
-                        controller: _key,
-                        enabled: !_saving,
-                        autocorrect: false,
-                        enableIMEPersonalizedLearning: false,
-                        onChanged: (_) {
-                          if (_keyError != null) setState(() => _keyError = null);
-                        },
-                        onSubmitted: (_) {
-                          if (!_saving) unawaited(_save());
-                        },
-                        decoration: InputDecoration(
-                          hintText: _keyOnly ? 'AIza…' : 'sk-…',
-                          error: _keyError == null ? null : const SizedBox.shrink(),
-                          suffixIcon: IconButton(
-                            tooltip: _key.masked ? l10n.engineFieldShow : l10n.commonHide,
-                            icon: Icon(_key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                            onPressed: () => setState(() => _key.masked = !_key.masked),
+                      child: SecureWindowScope(
+                        child: TextField(
+                          controller: _key,
+                          enabled: !_saving,
+                          autocorrect: false,
+                          enableIMEPersonalizedLearning: false,
+                          onChanged: (_) {
+                            if (_keyError != null) setState(() => _keyError = null);
+                          },
+                          onSubmitted: (_) {
+                            if (!_saving) unawaited(_save());
+                          },
+                          decoration: InputDecoration(
+                            hintText: _keyOnly ? 'AIza…' : 'sk-…',
+                            error: _keyError == null ? null : const SizedBox.shrink(),
+                            suffixIcon: IconButton(
+                              tooltip: _key.masked ? l10n.engineFieldShow : l10n.commonHide,
+                              icon: Icon(_key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                              onPressed: () => setState(() => _key.masked = !_key.masked),
+                            ),
                           ),
                         ),
                       ),

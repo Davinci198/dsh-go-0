@@ -353,6 +353,7 @@ void main() {
     final wasActive = UsageBuild.active;
     UsageBuild.active = true;
     addTearDown(() => UsageBuild.active = wasActive);
+    SharedPreferences.setMockInitialValues({UsageStatsController.enabledKey: true});
 
     useDesktop(tester, const Size(1180, 760));
     mockClipboard(tester);

@@ -14,6 +14,23 @@ class SSHKexDH implements SSHKex {
   static const gexPref = 2048;
   static const gexMax = 8192;
 
+  /// Rejects groups outside the RFC 4419 range this client asked for and
+  /// degenerate generators before any modular exponentiation is started.
+  static void validateGroup(BigInt p, BigInt g) {
+    final bits = p.bitLength;
+    if (bits < gexMin || bits > gexMax) {
+      throw SSHHandshakeError(
+        'DH modulus size $bits bits is outside $gexMin..$gexMax bits',
+      );
+    }
+    if (!p.isOdd) {
+      throw SSHHandshakeError('DH modulus must be odd');
+    }
+    if (g < BigInt.two || g >= p - BigInt.one) {
+      throw SSHHandshakeError('DH generator must satisfy 2 <= g < p - 1');
+    }
+  }
+
   /// p is a large safe prime
   final BigInt p;
 
@@ -33,6 +50,7 @@ class SSHKexDH implements SSHKex {
     if (secretBits % 8 != 0) {
       throw ArgumentError('secretBits must be a multiple of 8');
     }
+    validateGroup(p, g);
     x = decodeBigIntWithSign(1, randomBytes(secretBits ~/ 8));
     e = g.modPow(x, p);
   }
@@ -60,6 +78,10 @@ class SSHKexDH implements SSHKex {
     required BigInt g,
     required int secretBits,
   }) async {
+    if (secretBits % 8 != 0) {
+      throw ArgumentError('secretBits must be a multiple of 8');
+    }
+    validateGroup(p, g);
     final (x, e) = await sshCompute(_computeDHKeyPair, (p, g, secretBits));
     return SSHKexDH._(
       p: p,

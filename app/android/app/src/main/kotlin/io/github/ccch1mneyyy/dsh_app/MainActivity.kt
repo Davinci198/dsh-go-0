@@ -20,6 +20,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -43,6 +44,18 @@ class MainActivity : FlutterActivity() {
 
     /** The selection toolbar's text actions, asked of the engine once (see [CachedTextActions]). */
     private var textActions: CachedTextActions? = null
+
+    /** Open [SecureWindowScope]s: FLAG_SECURE is set only while one is mounted. */
+    private var secureWindowCount = 0
+
+    private fun setSecureWindow(secure: Boolean) {
+        secureWindowCount = if (secure) secureWindowCount + 1 else (secureWindowCount - 1).coerceAtLeast(0)
+        if (secureWindowCount > 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
 
     /**
      * One engine per process, outliving this activity: swiping the app away from recents keeps
@@ -275,6 +288,10 @@ class MainActivity : FlutterActivity() {
                     applyRefreshRate()
                     result.success(null)
                 }
+                "setSecureWindow" -> {
+                    setSecureWindow(call.argument<Boolean>("secure") == true)
+                    result.success(null)
+                }
                 "bringToFront" -> {
                     startActivity(
                         Intent(this, MainActivity::class.java)
@@ -289,6 +306,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         finishAssistantYield(false)
+        secureWindowCount = 0
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         appChannel?.setMethodCallHandler(null)
         appChannel = null
         textActions = null

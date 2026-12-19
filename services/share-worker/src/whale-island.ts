@@ -7,7 +7,7 @@
 //                            attested for the requested fishId
 //   GET  /api/island/stats   public count of claimed islands (no PII)
 
-import { failureCategory, json } from './api';
+import { failureCategory, json, readCapped } from './api';
 import type { Env } from './env';
 import { burstAllowed, clientKey, hashKey } from './limits';
 import { GITHUB_REPO } from './routes';
@@ -424,7 +424,9 @@ export async function claimWhaleIsland(
 
   // Builds released before social cards post an empty body. They still get
   // their island; only a request naming a fishId receives a proof.
-  const raw = await request.text();
+  const body = await readCapped(request, 256);
+  if (body === null) return json(413, { error: 'too_large' });
+  const raw = new TextDecoder().decode(body);
   let fishId: unknown;
   if (raw !== '') {
     try {

@@ -3,13 +3,15 @@
 // The bytes stay on the host the person sent them to: the room's records pass on a description,
 // never the bytes. Each file is kept in a folder of the room under the host's data directory,
 // where the agents on this host can open it, and goes away with the room.
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, relative } from 'node:path';
 import { AgentError } from './errors.js';
 import { dimensions, MEDIA_TYPES } from './image-input.js';
 
 export const FILE_LIMITS = { maxFiles: 6, maxFileBytes: 2 * 1024 * 1024, maxMessageBytes: 2.5 * 1024 * 1024 };
 const MAX_NAME = 100;
+const ROOM_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** What a person may preview of the files a task made: by extension, anything else is bytes. */
 const MADE_TYPES = new Map([
@@ -52,6 +54,14 @@ export function decodeAttachments(raw) {
   });
 }
 
+const unsafeRoom = room => typeof room !== 'string' || !ROOM_ID.test(room);
+const leafOf = file => {
+  const { id, name } = file ?? {};
+  if (typeof id !== 'string' || !FILE_ID.test(id)) throw bad('file id is not valid');
+  if (typeof name !== 'string' || fileName(name) !== name) throw bad('file name is not a single safe name');
+  return `${id}-${name}`;
+};
+
 /** The files of all rooms on this host, in `<root>/<room>/files/<id>-<name>`. */
 export class RoomFiles {
   constructor(root) {
@@ -59,25 +69,37 @@ export class RoomFiles {
   }
 
   dir(room) {
+    if (unsafeRoom(room)) throw bad('room id is not a safe folder name');
     return join(this.root, room, 'files');
   }
 
-  path(room, { id, name }) {
-    return join(this.dir(room), `${id}-${name}`);
+  path(room, file) {
+    const base = this.dir(room);
+    const full = join(base, leafOf(file));
+    const rel = relative(base, full);
+    if (!rel || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || isAbsolute(rel)) {
+      throw bad('file path escapes the room folder');
+    }
+    return full;
   }
 
   async put(room, file) {
     await mkdir(this.dir(room), { recursive: true, mode: 0o700 });
     // Whole or not there: the record that names it is written after.
-    await writeFile(`${this.path(room, file)}.new`, file.bytes, { mode: 0o600 });
-    await rename(`${this.path(room, file)}.new`, this.path(room, file));
+    const path = this.path(room, file);
+    await writeFile(`${path}.new`, file.bytes, { mode: 0o600 });
+    await rename(`${path}.new`, path);
   }
 
-  read(room, file) {
-    return readFile(this.path(room, file));
+  async read(room, file) {
+    const path = this.path(room, file);
+    const info = await stat(path);
+    if (!info.isFile() || info.size > FILE_LIMITS.maxFileBytes) throw bad('file is not a readable room attachment');
+    return readFile(path);
   }
 
-  remove(room) {
+  async remove(room) {
+    if (unsafeRoom(room)) throw bad('room id is not a safe folder name');
     return rm(join(this.root, room), { recursive: true, force: true });
   }
 

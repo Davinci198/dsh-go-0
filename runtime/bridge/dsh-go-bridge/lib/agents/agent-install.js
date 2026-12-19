@@ -17,6 +17,8 @@ const CODEX_VERSION = '0.177.4';
 const PI_VERSION = '1.10.0';
 const PI_ACP_VERSION = '0.0.36';
 const MB = 1 << 20;
+const AGY_MAX_MANIFEST_BYTES = 64 * 1024;
+const AGY_MAX_DOWNLOAD_BYTES = 512 * MB;
 
 /** install.sh's Linux platform names. Its musl probes, with the musl loader standing in for `ldd /bin/ls`. */
 function agyPlatform() {
@@ -32,6 +34,7 @@ export const agyRelease = {
   manifests: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests',
   platform: agyPlatform(),
   dir: '/usr/local/bin',
+  maxDownloadBytes: AGY_MAX_DOWNLOAD_BYTES,
 };
 
 /** What installing `id` puts on this host, when the bridge can install it. */
@@ -53,6 +56,36 @@ async function download(url, signal) {
   return response;
 }
 
+async function readTextCapped(response, limit, what) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`${what} exceeds the ${limit} byte limit.`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** The payload must stay on the manifest's own origin (and HTTPS unless a local fixture server). */
+function agyPayloadUrl(raw) {
+  let url;
+  try { url = new URL(raw); } catch { throw new Error('The agy release manifest has an invalid download URL.'); }
+  const manifests = new URL(agyRelease.manifests);
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(manifests.hostname);
+  if (url.origin !== manifests.origin || (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) {
+    throw new Error(`The agy release manifest points at an unexpected download host: ${url.host}.`);
+  }
+  return url;
+}
+
 /** Fetch the manifest, check the payload's SHA-512, take `antigravity` out of a .tar.gz, rename it into place. */
 async function installAgy({ signal, onProgress }) {
   const tail = [];
@@ -63,29 +96,55 @@ async function installAgy({ signal, onProgress }) {
   onProgress?.({ stage: 'starting', manager: 'agy' });
   const dir = mkdtempSync(join(tmpdir(), 'dsh-agent-install-'));
   try {
-    const { version = 'latest', url, sha512 } = await (await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal)).json();
+    const manifestText = await readTextCapped(
+      await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal),
+      AGY_MAX_MANIFEST_BYTES,
+      'The agy release manifest',
+    );
+    let manifest;
+    try { manifest = JSON.parse(manifestText); } catch { throw new Error('The agy release manifest is not valid JSON.'); }
+    const { version = 'latest', url, sha512 } = manifest ?? {};
     if (typeof url !== 'string' || !/^[0-9a-f]{128}$/i.test(sha512)) throw new Error('The agy release manifest has no download URL or SHA-512.');
-    const response = await download(url, signal);
+    const payloadUrl = agyPayloadUrl(url);
+    const limit = Number.isSafeInteger(agyRelease.maxDownloadBytes) && agyRelease.maxDownloadBytes > 0
+      ? agyRelease.maxDownloadBytes : AGY_MAX_DOWNLOAD_BYTES;
+    const payloadAbort = new AbortController();
+    const payloadSignal = signal ? AbortSignal.any([signal, payloadAbort.signal]) : payloadAbort.signal;
+    const response = await download(payloadUrl.href, payloadSignal);
     const total = Number(response.headers.get('content-length')) || 0;
+    if (total > limit) {
+      await response.body?.cancel().catch(() => {});
+      payloadAbort.abort();
+      throw new Error(`The agy download exceeds its ${limit} byte limit.`);
+    }
     const size = received => `${Math.round(received / MB)}${total ? `/${Math.round(total / MB)}` : ''} MB`;
     line(`Downloading agy ${version} (${size(0)})`);
     const payload = join(dir, 'payload');
     const hash = createHash('sha512');
-    let received = 0, reported = 0;
-    await pipeline(Readable.fromWeb(response.body), async function* (chunks) {
-      for await (const chunk of chunks) {
-        hash.update(chunk);
-        received += chunk.length;
-        if (received - reported >= 8 * MB) line(`Downloaded ${size(reported = received)}`);
-        yield chunk;
-      }
-    }, createWriteStream(payload), { signal });
+    let received = 0, reported = 0, oversized = false;
+    try {
+      await pipeline(Readable.fromWeb(response.body), async function* (chunks) {
+        for await (const chunk of chunks) {
+          received += chunk.length;
+          if (received > limit) {
+            oversized = true;
+            throw new Error(`The agy download exceeds its ${limit} byte limit.`);
+          }
+          hash.update(chunk);
+          if (received - reported >= 8 * MB) line(`Downloaded ${size(reported = received)}`);
+          yield chunk;
+        }
+      }, createWriteStream(payload), { signal: payloadSignal });
+    } catch (error) {
+      if (oversized) payloadAbort.abort();
+      throw error;
+    }
     if (hash.digest('hex') !== sha512.toLowerCase()) {
       line('The download does not match the release checksum; nothing was installed.');
       return { code: 1, tail };
     }
     let binary = payload;
-    if (url.includes('.tar.gz')) {
+    if (payloadUrl.pathname.includes('.tar.gz')) {
       const extracted = await runManager({ file: 'tar', args: [] }, ['-xzf', 'payload', 'antigravity'], { cwd: dir, signal, onLine: line });
       if (extracted.code !== 0) return { code: extracted.code, tail };
       binary = join(dir, 'antigravity');

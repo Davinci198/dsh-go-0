@@ -27866,11 +27866,11 @@ class L10nEn extends L10n {
 
   @override
   String get shellUsagePrivacyStats =>
-      'Anonymous usage stats are on by default and never include chats, files, or account info. Turn them off in Settings › Privacy & Sharing.';
+      'Anonymous usage stats are off by default and never include chats, files, or account info. Turn them on in Settings › Privacy & Sharing.';
 
   @override
   String get shellUsagePrivacyAndroid =>
-      'Android still reports basic daily activity even with anonymous stats off. Text recognition and QR pairing use Google ML Kit, which may send its own metrics to Google regardless of this switch.';
+      'Text recognition and QR pairing use Google ML Kit, which may send its own metrics to Google regardless of this switch.';
 
   @override
   String get shellSearchChats => 'Search chats';
@@ -35672,13 +35672,13 @@ class L10nEn extends L10n {
       'Covers only dsh-go feature counts, token usage, and device/version info—no chats, cards, files, or accounts. Does not control Google ML Kit SDK.';
 
   @override
-  String get usageNoticeBody => 'No chats or personal info.\nTurn off anytime.';
+  String get usageNoticeBody => 'No chats or personal info.\nOff unless you turn it on.';
 
   @override
   String get usageUpgradeNotice => 'New: anonymous usage stats to help improve DSH Go.\nNo chats or personal info.';
 
   @override
-  String get usageV4Welcome => 'Daily feature and token summaries. No chats. Turn off anytime.';
+  String get usageV4Welcome => 'Daily feature and token summaries. No chats. Off unless you turn it on.';
 
   @override
   String get usageV4Notice => 'Daily summaries of feature usage, token counts, and crashes. No chats.';
@@ -35691,7 +35691,7 @@ class L10nEn extends L10n {
 
   @override
   String get usageStatsAndroidFooter =>
-      'Sends anonymous feature stats (no chats, files, or accounts). When off, Android collects daily active counts only.';
+      'Sends anonymous feature stats (no chats, files, or accounts). Off by default; nothing is collected or sent while off.';
 
   @override
   String viewArtifactSaved(String value) {

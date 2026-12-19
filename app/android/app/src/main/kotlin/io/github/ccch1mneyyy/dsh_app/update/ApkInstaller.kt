@@ -142,7 +142,14 @@ class ApkInstaller(private val context: Context) {
             // Our own PendingIntent delivers it, so it need not be exported.
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            context.registerReceiver(receiver, filter)
+            // Older APIs cannot mark a dynamic receiver non-exported; require a sender
+            // holding this app's signature permission instead.
+            context.registerReceiver(
+                receiver,
+                filter,
+                "${context.packageName}$STATUS_PERMISSION_SUFFIX",
+                null,
+            )
         }
     }
 
@@ -205,6 +212,8 @@ class ApkInstaller(private val context: Context) {
         MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
 
     companion object {
+        internal const val STATUS_PERMISSION_SUFFIX = ".permission.UPDATE_INSTALL_STATUS"
+
         fun versionCodeOf(info: PackageInfo): Long =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 info.longVersionCode
