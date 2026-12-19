@@ -678,6 +678,7 @@ class RemoteServerApi {
           final chunk = chunks.current;
           if (buffer.length + chunk.length > _maxResponseBytes) {
             req.abort();
+            await chunks.cancel();
             throw RemoteApiException(
               'INVALID_MESSAGE',
               'The server response exceeds the size limit.',
@@ -694,8 +695,6 @@ class RemoteServerApi {
           'The server returned an invalid response body.',
           status: response.statusCode,
         );
-      } finally {
-        await chunks.cancel();
       }
       return (response.statusCode, text);
     }

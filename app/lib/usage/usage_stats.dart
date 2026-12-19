@@ -109,6 +109,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   Timer? _usageTimer;
   Timer? _saveTimer;
   Timer? _v4SaveTimer;
+  void Function()? _syncUsageTimerNow;
   String? _iid;
   DateTime? _iidSince;
   DateTime? _failedAt;
@@ -183,9 +184,13 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         noticed: prefs.getBool(noticedKey) ?? false,
         v4Noticed: prefs.getBool(v4NoticeKey) ?? false,
       );
+      _syncUsageTimerNow?.call();
     } catch (_) {
       // No preferences backend: nothing kept, so nothing collected.
-      if (ref.mounted) state = state.copyWith(loaded: true);
+      if (ref.mounted) {
+        state = state.copyWith(loaded: true);
+        _syncUsageTimerNow?.call();
+      }
     }
   }
 
@@ -244,6 +249,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         stopUsageTimer();
       }
     }
+    _syncUsageTimerNow = syncUsageTimer;
 
     ref.listen(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.running), (_, _) {
       syncUsageTimer();
@@ -256,8 +262,9 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         if (_v4Platform) syncLocal();
         _flushSaves();
       }
-    }, fireImmediately: true);
+    });
     ref.onDispose(() {
+      _syncUsageTimerNow = null;
       stopUsageTimer();
       _cancelSaveTimers();
     });
@@ -447,6 +454,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     if (!ref.mounted) return;
     final local = !enabled && _v4Platform && UsageBuild.active ? ref.read(localConnectionProvider).value?.client : null;
     state = state.copyWith(enabled: enabled, noticed: true);
+    _syncUsageTimerNow?.call();
     if (!enabled) {
       _cancelSaveTimers();
       _usageTimer?.cancel();
