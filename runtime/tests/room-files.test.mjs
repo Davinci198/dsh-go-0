@@ -1,7 +1,7 @@
 // What a person says in a room along with pictures and files: how each kind of member gets them,
 // the limits, another host's copy of the record, and what goes away with a room.
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { createAgentCommands } from '../agent-host/lib/agents/commands.js';
 import { Peers } from '../agent-host/lib/agents/peers.js';
-import { FILE_LIMITS, fileName } from '../agent-host/lib/agents/room-files.js';
+import { FILE_LIMITS, RoomFiles, fileName } from '../agent-host/lib/agents/room-files.js';
 import { Node } from '../agent-host/lib/hive/node.js';
 import { mountDshPeer } from '../bridge/dsh-go-bridge/lib/agents/dsh-peer.js';
 import { idOf, stage, tick } from './fixtures/room-stage.mjs';
@@ -282,12 +282,13 @@ test('a finished task lists the files it made: those that are there, and room-ma
   await writeFile(join(outside, 'notes.txt'), 'elsewhere');
   await writeFile(join(work, 'secret.txt'), 'not listed');
   await writeFile(join(work, 'big.bin'), Buffer.alloc(FILE_LIMITS.maxFileBytes + 1));
+  try { symlinkSync(join(outside, 'notes.txt'), join(work, 'link.txt')); } catch { /* no symlink rights: it is simply missing */ }
   let reply;
   const s = await stage(t, ['a'], async ({ text, call }) => {
     if (!/opened a room/.test(text)) return 'PASS';
     const id = idOf(await call('work', { add: [{ title: 'write it' }] }), 'write it');
     await call('work', { take: id });
-    reply = await call('work', { done: 'written', made: ['out/report.md', 'gone.md', join(outside, 'notes.txt'), './out/../out/report.md', 'big.bin', 'out'] });
+    reply = await call('work', { done: 'written', made: ['out/report.md', 'gone.md', join(outside, 'notes.txt'), 'link.txt', './out/../out/report.md', 'big.bin', 'out'] });
     return 'PASS';
   });
   const id = await s.rooms.open({ agents: ['a'], cwd: work, text: 'write' });
@@ -296,19 +297,18 @@ test('a finished task lists the files it made: those that are there, and room-ma
   assert.equal(task.state, 'done');
   assert.deepEqual(task.made, [
     { path: 'out/report.md', size: 6, host },
-    { path: join(outside, 'notes.txt'), size: 9, host },
     { path: 'big.bin', size: FILE_LIMITS.maxFileBytes + 1, host },
   ]);
   assert.match(reply, /t\w+ is done\./);
-  assert.match(reply, /Not found, so not listed: gone\.md, out\./);
+  assert.match(reply, /Not found, so not listed: gone\.md, .*link\.txt, out\./);
   assert.doesNotMatch(JSON.stringify(task.made), /"data"|# done/, 'the record carries no bytes');
 
   const commands = createAgentCommands({ rooms: s.rooms }), ask = path => commands['room-made']({ room: id, task: task.id, path });
   const report = await ask('out/report.md');
   assert.deepEqual([report.name, report.mediaType, report.size, Buffer.from(report.data, 'base64').toString()], ['report.md', 'text/markdown', 6, '# done']);
-  const elsewhere = await ask(join(outside, 'notes.txt'));
-  assert.deepEqual([elsewhere.mediaType, Buffer.from(elsewhere.data, 'base64').toString()], ['text/plain', 'elsewhere']);
-  for (const path of ['secret.txt', '../work/secret.txt', 'big.bin', 'gone.md', 'out']) await assert.rejects(ask(path), { code: 'not-found' }, path);
+  for (const path of ['secret.txt', '../work/secret.txt', join(outside, 'notes.txt'), 'link.txt', 'big.bin', 'gone.md', 'out']) {
+    await assert.rejects(ask(path), { code: 'not-found' }, path);
+  }
   await assert.rejects(commands['room-made']({ room: id, task: 'nope', path: 'out/report.md' }), { code: 'not-found' });
   await assert.rejects(commands['room-made']({ room: id, task: task.id }), { code: 'bad-request' });
   await rm(join(work, 'out', 'report.md'));
@@ -323,4 +323,44 @@ test('a task finished without made has none', async t => {
   const id = await s.rooms.open({ agents: ['a'], cwd: tmpdir(), text: 'go' });
   await s.settle();
   assert.equal([...s.room(id).board().values()][0].made, undefined);
+});
+
+test('room attachment paths reject traversal in the room, file id and file name', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'room-files-safe-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = new RoomFiles(root);
+  await files.put('r1', { id: 'fabc', name: 'note.txt', bytes: Buffer.from('hello') });
+  assert.equal((await files.read('r1', { id: 'fabc', name: 'note.txt' })).toString(), 'hello');
+  for (const file of [
+    { id: 'fabc', name: '../../host.json' },
+    { id: '../fabc', name: 'note.txt' },
+    { id: 'fabc', name: 'a/note.txt' },
+    { id: 'fabc', name: '.hidden' },
+    { id: 'fabc', name: 'bad"name' },
+    { id: 'fabc', name: '' },
+  ]) {
+    assert.throws(() => files.path('r1', file), /not valid|not a single safe name/, JSON.stringify(file));
+    await assert.rejects(files.read('r1', file));
+  }
+  for (const room of ['../r1', 'a/b', '..', '.', '']) {
+    assert.throws(() => files.path(room, { id: 'fabc', name: 'note.txt' }), /safe folder name/, room);
+    await assert.rejects(files.remove(room));
+  }
+});
+
+test('a replicated room file record with path syntax is ignored', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'room-file-record-'));
+  await mkdir(join(root, 'hive'), { recursive: true });
+  await writeFile(join(root, 'hive', 'id'), 'host');
+  const now = Date.now();
+  const rows = [
+    { room: 'room1', record: { id: '1.host.a', at: [1, 'host'], time: now, by: 'you', open: { title: 'kept', cwd: root } } },
+    { room: 'room1', record: { id: '2.host.b', at: [2, 'host'], time: now, by: 'you', say: 'files', to: [], files: [
+      { id: 'fabc', name: '../host.json', mediaType: 'text/plain', size: 1, host: 'host' },
+      { id: '../fabc', name: 'host.json', mediaType: 'text/plain', size: 1, host: 'host' },
+    ] } },
+  ];
+  await writeFile(join(root, 'hive', 'rooms.jsonl'), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+  const s = await stage(t, ['a'], async () => 'PASS', root);
+  for (const id of ['fabc', '../fabc']) await assert.rejects(s.rooms.file({ room: 'room1', id }), { code: 'not-found' }, id);
 });

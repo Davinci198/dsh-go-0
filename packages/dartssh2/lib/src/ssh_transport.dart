@@ -169,12 +169,19 @@ class SSHTransport {
   /// Contains unprocessed data from the socket.
   final _buffer = ChunkBuffer();
 
+  /// Raw socket bytes buffered before parsing; a peer that floods while a
+  /// packet handler awaits (the host-key prompt) is cut off at this bound.
+  static const _maxReceiveBufferBytes = 256 * 1024;
+
   /// Contains decrypted packet data. May be partial.
   final _decryptBuffer = ChunkBuffer();
 
   /// Subscription to the socket's [Stream]. It should be closed when the
   /// transport is closed.
   StreamSubscription? _socketSubscription;
+
+  /// Whether this transport paused [_socketSubscription] while processing.
+  var _socketPaused = false;
 
   /// Guards asynchronous packet processing to preserve message order.
   var _isProcessingData = false;
@@ -671,6 +678,7 @@ class SSHTransport {
     if (isClosed) return;
     _socketSubscription?.cancel();
     _socketSubscription = null;
+    _socketPaused = false;
     _closeCompression();
     _doneCompleter.complete();
     _failPendingRekey(
@@ -691,6 +699,7 @@ class SSHTransport {
     if (isClosed) return;
     _socketSubscription?.cancel();
     _socketSubscription = null;
+    _socketPaused = false;
     _closeCompression();
     _doneCompleter.completeError(error, stackTrace ?? StackTrace.current);
     _failPendingRekey(error, stackTrace ?? StackTrace.current);
@@ -741,6 +750,15 @@ class SSHTransport {
 
   /// Callback triggered when new raw bytes are received from the socket.
   void _onSocketData(Uint8List data) {
+    if (isClosed) return;
+    if (data.length > _maxReceiveBufferBytes - _buffer.length) {
+      closeWithError(
+        SSHPacketError(
+          'Receive buffer limit of $_maxReceiveBufferBytes bytes exceeded',
+        ),
+      );
+      return;
+    }
     _buffer.add(data);
     _hasNewData = true;
     _scheduleProcessData();
@@ -766,6 +784,7 @@ class SSHTransport {
     _isProcessingData = true;
     final lengthBefore = _buffer.length;
     _hasNewData = false;
+    _pauseSocket();
 
     _processDataAsync().catchError((error, stackTrace) {
       if (error is SSHError) {
@@ -780,7 +799,24 @@ class SSHTransport {
           _scheduleProcessData();
         }
       }
+      if (!_isProcessingData) {
+        _resumeSocket();
+      }
     });
+  }
+
+  void _pauseSocket() {
+    if (_socketPaused || isClosed) return;
+    final subscription = _socketSubscription;
+    if (subscription == null) return;
+    _socketPaused = true;
+    subscription.pause();
+  }
+
+  void _resumeSocket() {
+    if (!_socketPaused) return;
+    _socketPaused = false;
+    if (!isClosed) _socketSubscription?.resume();
   }
 
   Future<void> _processDataAsync() async {

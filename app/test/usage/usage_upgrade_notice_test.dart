@@ -90,7 +90,7 @@ void main() {
     http = FakeUsageHttp();
     now = DateTime(2026, 10, 30, 9);
     resume = null;
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({UsageStatsController.enabledKey: true});
   });
   tearDown(() => UsageBuild.active = wasActive);
 
@@ -133,6 +133,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('off by default: no toast, and nothing counted without consent', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpHome(tester);
+    final usage = _container(tester).read(usageStatsProvider.notifier);
+    usage.count(UsageCount.turns);
+    await _wait(tester, const Duration(seconds: 10));
+    expect(find.byKey(_notice), findsNothing);
+    expect(_container(tester).read(usageStatsProvider).enabled, isFalse);
+    expect((await _stored(tester)).containsKey(UsageStatsController.daysKey), isFalse);
+    expect(http.requests, isEmpty);
+  });
 
   testWidgets('on HarmonyOS, where nothing is sent: no toast about it', (tester) async {
     usePhoneSurface(tester);

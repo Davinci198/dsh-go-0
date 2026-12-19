@@ -25,6 +25,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'provider_model_page.dart';
 import 'provider_widgets.dart';
+import '../common/secure_window_scope.dart';
 
 /// What a model added here starts as: most current models take images and
 /// think. 模型设置 keeps both editable per model.
@@ -445,22 +446,24 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                       label: 'API Key',
                       helper: _errors[_F.key] == null && keyStored ? l10n.engineProviderKeepStoredKey : null,
                       trailing: FormSmallButton(label: l10n.commonPaste, onPressed: busy ? null : _paste),
-                      child: TextField(
-                        controller: _key,
-                        obscureText: _obscure,
-                        obscuringCharacter: '•',
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        enableIMEPersonalizedLearning: false,
-                        keyboardType: TextInputType.visiblePassword,
-                        onChanged: (_) => _edited(_F.key),
-                        decoration: InputDecoration(
-                          hintText: keyStored ? '••••••••' : 'sk-…',
-                          error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
-                            icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                            onPressed: () => setState(() => _obscure = !_obscure),
+                      child: SecureWindowScope(
+                        child: TextField(
+                          controller: _key,
+                          obscureText: _obscure,
+                          obscuringCharacter: '•',
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          enableIMEPersonalizedLearning: false,
+                          keyboardType: TextInputType.visiblePassword,
+                          onChanged: (_) => _edited(_F.key),
+                          decoration: InputDecoration(
+                            hintText: keyStored ? '••••••••' : 'sk-…',
+                            error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
+                            suffixIcon: IconButton(
+                              tooltip: _obscure ? l10n.engineFieldShow : l10n.commonHide,
+                              icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                            ),
                           ),
                         ),
                       ),

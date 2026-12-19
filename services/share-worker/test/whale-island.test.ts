@@ -442,6 +442,15 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(wrongStats.headers.get('Allow')).toBe('GET');
   });
 
+  it('rejects an oversized claim body before parsing or verifying with GitHub', async () => {
+    const { env } = makeRegistryEnv();
+    const fetcher = vi.fn<GitHubFetch>();
+    const res = await claimWhaleIsland(claimRequest('Bearer gho_ok', 'POST', 'a'.repeat(300)), env, fetcher);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'too_large' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('rate limits each client before GitHub verification and preserves its island on retry', async () => {
     const { env, uploadBurst, registryNs } = makeRegistryEnv();
     uploadBurst.allow = 1;

@@ -141,6 +141,58 @@ void main() {
     });
   });
 
+  group('SSHKexDH group validation (RFC 4419 range and generator)', () {
+    test('rejects GEX moduli outside 1024..8192 bits before computing', () async {
+      final tooSmall = (BigInt.one << 1022) + BigInt.one; // odd, 1023 bits
+      final tooLarge = (BigInt.one << 8192) + BigInt.one; // odd, 8193 bits
+      for (final p in [tooSmall, tooLarge]) {
+        await expectLater(
+          SSHKexDH.createAsync(p: p, g: BigInt.two, secretBits: 256),
+          throwsA(isA<SSHHandshakeError>()),
+        );
+        expect(
+          () => SSHKexDH(p: p, g: BigInt.two, secretBits: 256),
+          throwsA(isA<SSHHandshakeError>()),
+        );
+      }
+    });
+
+    test('rejects even moduli and degenerate generators', () async {
+      await expectLater(
+        SSHKexDH.createAsync(
+          p: _group14Prime + BigInt.one,
+          g: BigInt.two,
+          secretBits: 256,
+        ),
+        throwsA(isA<SSHHandshakeError>()),
+      );
+      for (final g in [
+        BigInt.zero,
+        BigInt.one,
+        _group14Prime - BigInt.one,
+        _group14Prime,
+      ]) {
+        await expectLater(
+          SSHKexDH.createAsync(p: _group14Prime, g: g, secretBits: 256),
+          throwsA(isA<SSHHandshakeError>()),
+        );
+        expect(
+          () => SSHKexDH(p: _group14Prime, g: g, secretBits: 256),
+          throwsA(isA<SSHHandshakeError>()),
+        );
+      }
+    });
+
+    test('createAsync still accepts a valid custom group', () async {
+      final kex = await SSHKexDH.createAsync(
+        p: _group1Prime,
+        g: BigInt.two,
+        secretBits: 160,
+      );
+      expect(kex.p, equals(_group1Prime));
+    });
+  });
+
   group('SSHKexDH (Async)', () {
     test('generate keys and compute shared secret asynchronously (Group 1)',
         () async {

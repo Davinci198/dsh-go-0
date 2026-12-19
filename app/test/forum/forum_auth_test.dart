@@ -231,7 +231,12 @@ void main() {
 
     test('normalizes typed addresses', () {
       expect(normalizeForumBaseUrl('forum.example.com/'), 'https://forum.example.com');
-      expect(normalizeForumBaseUrl('http://10.0.0.2:4200'), 'http://10.0.0.2:4200');
+      expect(normalizeForumBaseUrl('https://192.168.1.50:4200'), 'https://192.168.1.50:4200');
+      expect(normalizeForumBaseUrl('http://10.0.0.2:4200'), isNull);
+      expect(normalizeForumBaseUrl('http://forum.example.com'), isNull);
+      expect(normalizeForumBaseUrl('http://localhost:4200'), 'http://localhost:4200');
+      expect(normalizeForumBaseUrl('http://127.0.0.1:4200'), 'http://127.0.0.1:4200');
+      expect(normalizeForumBaseUrl('http://[::1]:4200'), 'http://[::1]:4200');
       expect(normalizeForumBaseUrl('https://example.com/bbs/'), 'https://example.com/bbs');
       expect(normalizeForumBaseUrl('ftp://example.com'), isNull);
       expect(normalizeForumBaseUrl(''), isNull);

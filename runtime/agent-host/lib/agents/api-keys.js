@@ -229,14 +229,14 @@ export function checkedKey(key) {
   return key;
 }
 
-function isPrivateLanHost(hostname) {
+// Plain HTTP is acceptable only to the loopback interface: a LAN/private host
+// is a different machine, where an observer could read the key and prompt.
+function isLoopbackHost(hostname) {
   const host = hostname.toLowerCase();
-  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host.endsWith('.local')) return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) || /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
-  return /^172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host);
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
 }
 
-/** A base URL as the adapters accept it; Gateway mode also allows private LAN HTTP. */
+/** A base URL as the adapters accept it; Gateway mode also allows loopback HTTP. */
 export function checkedUrl(module, url, { allowLanHttp = false } = {}) {
   try {
     return module.validateCodexBaseUrl(url);
@@ -246,7 +246,7 @@ export function checkedUrl(module, url, { allowLanHttp = false } = {}) {
       if (input && !/[\s\\]/u.test(input) && !input.includes('?') && !input.includes('#')) {
         try {
           const parsed = new URL(input);
-          if (parsed.protocol === 'http:' && !parsed.username && !parsed.password && isPrivateLanHost(parsed.hostname)) {
+          if (parsed.protocol === 'http:' && !parsed.username && !parsed.password && isLoopbackHost(parsed.hostname)) {
             // Reuse vendor path-segment validation on an equivalent https URL.
             const hostPart = parsed.hostname.includes(':') && !parsed.hostname.startsWith('[') ? `[${parsed.hostname}]` : parsed.hostname;
             const portPart = parsed.port ? `:${parsed.port}` : '';

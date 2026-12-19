@@ -25,6 +25,7 @@ import 'link_progress.dart';
 import '../common/discard_guard.dart';
 import '../common/smooth_size.dart';
 import '../common/brief_notice.dart';
+import '../common/secure_window_scope.dart';
 
 /// Add or edit an SSH host, with a "测试连接" that runs the real connect flow
 /// and shows each step.
@@ -620,21 +621,23 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         error: _errors[_F.password],
                         label: l10n.remotePassword,
                         helper: _hasSavedPassword && _password.text.isEmpty ? l10n.remotePasswordSavedKeep : null,
-                        child: TextField(
-                          controller: _password,
-                          obscureText: _obscure,
-                          obscuringCharacter: '•',
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enableIMEPersonalizedLearning: false,
-                          keyboardType: TextInputType.visiblePassword,
-                          onChanged: (_) => _editedSecret(_F.password, _hasSavedPassword),
-                          decoration: InputDecoration(
-                            error: _errors[_F.password] == null ? null : const SizedBox.shrink(),
-                            suffixIcon: IconButton(
-                              tooltip: _obscure ? l10n.remoteShow : l10n.commonHide,
-                              icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                              onPressed: () => setState(() => _obscure = !_obscure),
+                        child: SecureWindowScope(
+                          child: TextField(
+                            controller: _password,
+                            obscureText: _obscure,
+                            obscuringCharacter: '•',
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            enableIMEPersonalizedLearning: false,
+                            keyboardType: TextInputType.visiblePassword,
+                            onChanged: (_) => _editedSecret(_F.password, _hasSavedPassword),
+                            decoration: InputDecoration(
+                              error: _errors[_F.password] == null ? null : const SizedBox.shrink(),
+                              suffixIcon: IconButton(
+                                tooltip: _obscure ? l10n.remoteShow : l10n.commonHide,
+                                icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                                onPressed: () => setState(() => _obscure = !_obscure),
+                              ),
                             ),
                           ),
                         ),
@@ -687,20 +690,22 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                                   ),
                                 ),
                               ),
-                            TextField(
-                              controller: _privateKey,
-                              minLines: 3,
-                              maxLines: 6,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              enableIMEPersonalizedLearning: false,
-                              keyboardType: TextInputType.multiline,
-                              onChanged: (_) => _editedSecret(_F.key, _hasSavedPrivateKey),
-                              style: AppType.mono(size: 12, color: scheme.onSurface, height: 1.45),
-                              decoration: InputDecoration(
-                                hintText: '-----BEGIN OPENSSH PRIVATE KEY-----\n…',
-                                hintStyle: AppType.mono(size: 12, color: colors.textTertiary, height: 1.45),
-                                error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
+                            SecureWindowScope(
+                              child: TextField(
+                                controller: _privateKey,
+                                minLines: 3,
+                                maxLines: 6,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                enableIMEPersonalizedLearning: false,
+                                keyboardType: TextInputType.multiline,
+                                onChanged: (_) => _editedSecret(_F.key, _hasSavedPrivateKey),
+                                style: AppType.mono(size: 12, color: scheme.onSurface, height: 1.45),
+                                decoration: InputDecoration(
+                                  hintText: '-----BEGIN OPENSSH PRIVATE KEY-----\n…',
+                                  hintStyle: AppType.mono(size: 12, color: colors.textTertiary, height: 1.45),
+                                  error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ],
@@ -716,14 +721,16 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                                 onPressed: _clearPassphrase,
                               )
                             : null,
-                        child: TextField(
-                          controller: _passphrase,
-                          obscureText: true,
-                          obscuringCharacter: '•',
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enableIMEPersonalizedLearning: false,
-                          onChanged: (_) => _editedSecret(null, _hasSavedPassphrase),
+                        child: SecureWindowScope(
+                          child: TextField(
+                            controller: _passphrase,
+                            obscureText: true,
+                            obscuringCharacter: '•',
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            enableIMEPersonalizedLearning: false,
+                            onChanged: (_) => _editedSecret(null, _hasSavedPassphrase),
+                          ),
                         ),
                       ),
                     ],
@@ -796,13 +803,15 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         helper: _hasSavedAttachToken && _attachToken.text.trim().isEmpty
                             ? l10n.remoteAttachTokenSavedKeep
                             : l10n.remoteDshTokenHelp,
-                        child: TextField(
-                          controller: _attachToken,
-                          obscureText: true,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enableIMEPersonalizedLearning: false,
-                          onChanged: (_) => _editedSecret(_F.attachToken, _hasSavedAttachToken),
+                        child: SecureWindowScope(
+                          child: TextField(
+                            controller: _attachToken,
+                            obscureText: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            enableIMEPersonalizedLearning: false,
+                            onChanged: (_) => _editedSecret(_F.attachToken, _hasSavedAttachToken),
+                          ),
                         ),
                       ),
                     ],

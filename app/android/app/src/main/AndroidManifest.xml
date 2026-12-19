@@ -52,6 +52,12 @@
 
     <!-- In-app update: installs the downloaded APK through a PackageInstaller session (update/). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- API <=32 cannot register a non-exported receiver; only this signature permission may
+         deliver the PackageInstaller status broadcast to the per-session receiver. -->
+    <permission
+        android:name="${applicationId}.permission.UPDATE_INSTALL_STATUS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.UPDATE_INSTALL_STATUS" />
 
     <!-- libadb-android declares no targetSdk, so the merger implies READ_PHONE_STATE ("读取手机状态");
          nothing here reads it. -->

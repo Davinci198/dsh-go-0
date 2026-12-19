@@ -22,7 +22,7 @@
 // Feeds people follow (hive/node.js): `hive`, who is here and which rooms there are;
 // `talk`, what agents say to each other outside rooms; `t/<room>`, a room's records.
 import { randomBytes } from 'node:crypto';
-import { appendFile, mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, open, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { before, RoomLog } from '../hive/room.js';
@@ -47,6 +47,14 @@ export function nextTaskId(board, make = shortId) {
 const stripHost = value => (typeof value === 'string' ? value.split('@')[0] : value);
 const hostOf = value => (typeof value === 'string' && value.includes('@') ? value.slice(value.lastIndexOf('@') + 1) : undefined);
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapes = rel => !rel || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || isAbsolute(rel);
+const resolvesInside = async (folder, target) => {
+  try {
+    return !escapes(relative(await realpath(folder), await realpath(target)));
+  } catch {
+    return false;
+  }
+};
 const findSeat = (seats, ref) => {
   if (typeof ref !== 'string') return undefined;
   const exact = ref.trim();
@@ -1839,13 +1847,13 @@ export class Rooms {
     const folder = await this.#folder(room, seat), kept = [], lost = [], seen = new Set();
     if (!folder) return { kept, lost: paths.map(String) };
     for (const raw of paths.map(str).filter(Boolean).slice(0, 12)) {
-      const full = resolve(folder, raw);
+      const full = resolve(folder, raw), inside = relative(folder, full);
+      if (escapes(inside)) { lost.push(raw); continue; }
       if (seen.has(full)) continue;
       seen.add(full);
       const info = await stat(full).catch(() => undefined);
-      if (!info?.isFile()) { lost.push(raw); continue; }
-      const inside = relative(folder, full);
-      kept.push({ path: inside && !inside.startsWith('..') && !isAbsolute(inside) ? inside.split(/[\\/]/).join('/') : full, size: info.size, host: this.#self });
+      if (!info?.isFile() || !(await resolvesInside(folder, full))) { lost.push(raw); continue; }
+      kept.push({ path: inside.split(/[\\/]/).join('/'), size: info.size, host: this.#self });
     }
     return { kept, lost };
   }
@@ -1855,16 +1863,24 @@ export class Rooms {
     await this.#loaded;
     const room = this.#known(id), task = room.log.board().get(taskId), seat = task?.state === 'done' ? room.seats.get(task.who) : undefined;
     const listed = Array.isArray(task?.made) && task.made.some(each => each?.path === path && each.host === this.#self);
-    const folder = listed && seat ? await this.#folder(room, seat) : undefined, full = folder ? resolve(folder, path) : undefined;
-    const info = full ? await stat(full).catch(() => undefined) : undefined;
-    const bytes = info?.isFile() && info.size <= FILE_LIMITS.maxFileBytes ? await readFile(full).catch(() => undefined) : undefined;
+    const folder = listed && seat ? await this.#folder(room, seat) : undefined;
+    const full = folder && typeof path === 'string' ? resolve(folder, path) : undefined;
+    const inside = full ? !escapes(relative(folder, full)) : false;
+    const info = inside ? await stat(full).catch(() => undefined) : undefined;
+    const bytes = inside && info?.isFile() && info.size <= FILE_LIMITS.maxFileBytes && (await resolvesInside(folder, full))
+      ? await readFile(full).catch(() => undefined) : undefined;
     if (!bytes || bytes.length > FILE_LIMITS.maxFileBytes) throw new AgentError('not-found', 'this file is not on this host');
     const name = path.split(/[\\/]/).pop();
     return { name, mediaType: madeType(name), size: bytes.length, data: bytes.toString('base64') };
   }
 
   #where(room, file) {
-    return file.host === this.#self ? this.#files.path(room.id, file) : 'not on this device';
+    if (file.host !== this.#self) return 'not on this device';
+    try {
+      return this.#files.path(room.id, file);
+    } catch {
+      return 'not on this device';
+    }
   }
 
   /** Where the files that came with words are, for a member that opens them by path. */

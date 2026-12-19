@@ -303,7 +303,7 @@ void main() {
       expect(container.read(marketItemStatsProvider(target)).reactionCount('stable'), 1);
     });
 
-    test('reportInstall respects anonymous usage toggle and never throws on network error', () async {
+    test('reportInstall requires opt-in and respects the anonymous usage toggle; never throws on network error', () async {
       final store = MemorySecretStore();
       final sent = <String>[];
       var shouldFail = false;
@@ -316,7 +316,7 @@ void main() {
         );
       });
 
-      // Enabled by default -> sends install report.
+      // Off by default -> no install report.
       final container = ProviderContainer(
         overrides: [
           marketVoterIdentityStoreProvider.overrideWithValue(store),
@@ -324,7 +324,11 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      await container.read(marketEngagementProvider.notifier).reportInstall('plugin:demo-pkg');
+      expect(sent, isEmpty);
 
+      // Opted in -> sends install report.
+      await container.read(usageStatsProvider.notifier).setEnabled(true);
       await container.read(marketEngagementProvider.notifier).reportInstall('plugin:demo-pkg');
       expect(sent, hasLength(1));
       expect(sent.single, contains('POST /api/market/v1/install'));

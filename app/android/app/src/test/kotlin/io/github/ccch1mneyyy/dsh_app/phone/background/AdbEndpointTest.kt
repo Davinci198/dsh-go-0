@@ -12,12 +12,27 @@ class AdbEndpointTest {
     }
 
     @Test fun aCompleteResponseKeepsItsOwnAddressAndPort() {
-        val address = InetAddress.getByName("192.168.1.87")
+        val address = InetAddress.getByName("127.0.0.1")
         val target = AdbEndpoint.discovered(address, 45269)!!
         assertEquals(address, target.address)
         assertEquals(45269, target.port)
         assertNotNull(AdbEndpoint.discovered(address, 1))
         assertNotNull(AdbEndpoint.discovered(address, 65535))
+    }
+
+    @Test fun remoteDiscoveredAddressIsRejectedAndCannotReplaceALocalEndpoint() {
+        val local = InetAddress.getByName("127.0.0.1")
+        val remote = InetAddress.getByName("192.0.2.55")
+        assertNull(AdbEndpoint.discovered(remote, 45269))
+
+        val slot = AdbDiscoverySlot()
+        val ticket = slot.begin()
+        assertTrue(slot.publish(ticket, local, 37123))
+        val current = slot.current()
+        assertFalse(slot.publish(ticket, remote, 45269))
+
+        assertSame(current, slot.current())
+        assertEquals(37123, slot.current()!!.port)
     }
 
     @Test fun replacedDiscoveryRejectsAnAlreadyResolvedOldCallback() {

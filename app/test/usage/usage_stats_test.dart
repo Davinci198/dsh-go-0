@@ -27,7 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/golden_harness.dart' show FakeRuntime;
 import 'support.dart';
 
-const noticed = {UsageStatsController.noticedKey: true};
+const noticed = {UsageStatsController.noticedKey: true, UsageStatsController.enabledKey: true};
 
 late FakeUsageHttp http;
 late DateTime now;
@@ -162,14 +162,14 @@ void main() {
   });
   tearDown(() => UsageBuild.active = wasActive);
 
-  test('Android daily activity is on by default; off leaves only that, on the same install id', () async {
+  test('opt-in on Android: full stats and daily v4 go; off stops both and drops every stored record', () async {
     now = DateTime.utc(2026, 10, 28, 9);
-    final c = await start(platform: 'android');
+    final c = await start(prefs: noticed, platform: 'android');
     await c.count(UsageCount.turns, 2);
     c.usage.chatLogUsage({'inputTokens': 123}, local: false);
     now = now.add(const Duration(days: 1));
     await c.comeBack();
-    // The full statistics, without the switch ever having been shown.
+    // The full statistics, once the person opted in.
     expect(http.urls.any((url) => url.path.endsWith('/v1')), isTrue);
     final v4 = http.requests.indexWhere((body) => body['v'] == 4);
     expect(v4, isNonNegative);
@@ -183,28 +183,73 @@ void main() {
     final sent = http.requests.length;
     now = now.add(const Duration(days: 1));
     await c.comeBack();
-    // The daily-activity package alone: no v1, no tokens, no device model.
-    expect(http.requests, hasLength(sent + 1));
-    final daily = http.requests.last;
-    expect(daily['v'], 4);
-    expect(daily['base'], [1, 0]);
-    expect(daily.keys, isNot(contains('chat_log')));
-    expect(daily.keys, isNot(contains('extra')));
-    expect([daily['maker'], daily['model'], daily['rom']], ['', '', '']);
-    expect(
-      (jsonDecode((await stored())[UsageStatsController.v4LedgerKey] as String) as Map<String, dynamic>)['iid'],
-      iid,
-    );
+    // Off: not a single request, and nothing telemetry-shaped stays stored.
+    expect(http.requests, hasLength(sent));
+    final left = await stored();
+    expect(left[UsageStatsController.enabledKey], isFalse);
+    for (final key in [
+      UsageStatsController.daysKey,
+      UsageStatsController.iidKey,
+      UsageStatsController.iidSinceKey,
+      UsageStatsController.failedAtKey,
+      UsageStatsController.closedDayKey,
+      UsageStatsController.v4LedgerKey,
+    ]) {
+      expect(left.containsKey(key), isFalse, reason: key);
+    }
+    expect(iid, isNotNull);
   });
 
-  test('on by default: counted and sent even before the switch was ever shown', () async {
-    final c = await start();
-    expect(c.read(usageStatsProvider).enabled, isTrue, reason: 'on by default');
+  test('off by default: nothing counted or sent until the person turns it on', () async {
+    final c = await start(platform: 'android');
+    expect(c.read(usageStatsProvider).enabled, isFalse, reason: 'off by default');
     await c.count(UsageCount.turns, 3);
+    c.usage.chatLogUsage({'inputTokens': 123}, local: false);
     now = DateTime(2026, 10, 29, 9);
     await c.comeBack();
-    expect(http.days, ['2026-10-28']);
-    expect((http.requests.single['counts']! as Map)['turns'], 3);
+    expect(http.requests, isEmpty);
+    expect((await stored()).containsKey(UsageStatsController.daysKey), isFalse);
+    expect((await stored()).containsKey(UsageStatsController.v4LedgerKey), isFalse);
+
+    await c.usage.setEnabled(true);
+    await c.count(UsageCount.turns, 3);
+    now = DateTime(2026, 10, 30, 9);
+    await c.comeBack();
+    expect(http.days, contains('2026-10-29'));
+    final body = http.requests.firstWhere((request) => request['v'] == 1 && request['day'] == '2026-10-29');
+    expect((body['counts']! as Map)['turns'], 3);
+  });
+
+  test('off by default purges telemetry stored by an older build on cold start', () async {
+    final ledger = UsageLedger()..count(UsageCount.turns, 3, DateTime(2026, 10, 27, 9));
+    final v4 = UsageV4Ledger()..foreground(DateTime(2026, 10, 27, 9));
+    final c = await start(
+      prefs: {
+        UsageStatsController.noticedKey: true,
+        UsageStatsController.daysKey: ledger.encode(),
+        UsageStatsController.iidKey: 'oldid',
+        UsageStatsController.iidSinceKey: DateTime(2026, 10, 1).millisecondsSinceEpoch,
+        UsageStatsController.failedAtKey: DateTime(2026, 10, 27).millisecondsSinceEpoch,
+        UsageStatsController.closedDayKey: '2026-10-27',
+        UsageStatsController.v4LedgerKey: v4.encode(),
+      },
+      platform: 'android',
+    );
+    expect(c.read(usageStatsProvider).enabled, isFalse);
+    expect(http.requests, isEmpty);
+    final left = await stored();
+    expect(left[UsageStatsController.enabledKey], isNull);
+    for (final key in [
+      UsageStatsController.daysKey,
+      UsageStatsController.iidKey,
+      UsageStatsController.iidSinceKey,
+      UsageStatsController.failedAtKey,
+      UsageStatsController.closedDayKey,
+      UsageStatsController.v4LedgerKey,
+    ]) {
+      expect(left.containsKey(key), isFalse, reason: key);
+    }
+    expect(left[UsageStatsController.noticedKey], isTrue);
   });
 
   test('a past day goes out once, the day after; today waits for tomorrow', () async {
@@ -260,6 +305,7 @@ void main() {
       UsageStatsController.iidSinceKey,
       UsageStatsController.daysKey,
       UsageStatsController.failedAtKey,
+      UsageStatsController.v4LedgerKey,
     ]) {
       expect(prefs.containsKey(key), isFalse, reason: key);
     }

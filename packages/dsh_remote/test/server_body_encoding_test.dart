@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dsh_remote/dsh_remote.dart';
 import 'package:test/test.dart';
@@ -98,6 +100,46 @@ void main() {
     });
     await expectLater(api.health(), throwsA(_apiError('TOKEN_EXPIRED', 401, true)));
   });
+  test('oversized response is rejected at the cap and its request is aborted', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final finished = Completer<void>();
+    var chunksWritten = 0;
+    const maxChunks = 512; // 32 MiB; the client cap is 2 MiB.
+    server.listen((request) async {
+      await request.drain<void>();
+      request.response
+        ..statusCode = 200
+        ..headers.contentType = ContentType.json
+        ..bufferOutput = false;
+      final chunk = Uint8List(64 * 1024)..fillRange(0, 64 * 1024, 0x20);
+      try {
+        while (chunksWritten < maxChunks) {
+          request.response.add(chunk);
+          await request.response.flush();
+          chunksWritten++;
+        }
+      } on Object {
+        // The client aborted the request after the cap.
+      }
+      if (!finished.isCompleted) finished.complete();
+    });
+
+    final api = RemoteServerApi('http://127.0.0.1:${server.port}');
+    addTearDown(api.close);
+    await expectLater(
+      api.health(),
+      throwsA(
+        isA<RemoteApiException>()
+            .having((error) => error.code, 'code', 'INVALID_MESSAGE')
+            .having((error) => error.status, 'status', 200)
+            .having((error) => error.retryable, 'retryable', false),
+      ),
+    );
+    await finished.future.timeout(const Duration(seconds: 5));
+    expect(chunksWritten, lessThan(maxChunks));
+  });
+
   test('truncated HTTP body remains a transport failure rather than bad encoding', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {

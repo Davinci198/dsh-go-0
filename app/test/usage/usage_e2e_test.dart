@@ -106,7 +106,7 @@ void main() {
   }
 
   test('one POST per past day, plain JSON, no cookie, nothing extra; a 500 is tried again', () async {
-    final c = await start({UsageStatsController.noticedKey: true});
+    final c = await start({UsageStatsController.noticedKey: true, UsageStatsController.enabledKey: true});
     final usage = c.read(usageStatsProvider.notifier);
     usage
       ..count(UsageCount.turns)
@@ -187,11 +187,25 @@ void main() {
   });
 
   test('turned off, the server hears nothing', () async {
-    final c = await start({UsageStatsController.noticedKey: true});
+    final c = await start({UsageStatsController.noticedKey: true, UsageStatsController.enabledKey: true});
     final usage = c.read(usageStatsProvider.notifier);
     usage.count(UsageCount.turns);
     await settle();
     await usage.setEnabled(false);
+    for (var d = 29; d <= 31; d++) {
+      now = DateTime(2026, 10, d, 9);
+      usage.count(UsageCount.turns);
+      resume!();
+      await settle();
+    }
+    expect(received, isEmpty);
+  });
+
+  test('off by default, the server hears nothing', () async {
+    final c = await start({UsageStatsController.noticedKey: true});
+    final usage = c.read(usageStatsProvider.notifier);
+    usage.count(UsageCount.turns);
+    await settle();
     for (var d = 29; d <= 31; d++) {
       now = DateTime(2026, 10, d, 9);
       usage.count(UsageCount.turns);

@@ -26,6 +26,7 @@ import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/semantic_colors.dart';
+import '../common/secure_window_scope.dart';
 
 class CompanionVoicePage extends ConsumerStatefulWidget {
   const CompanionVoicePage({super.key, this.shared = false, this.beforePreview});
@@ -304,32 +305,35 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
     bool url = false,
     bool secret = false,
     int lines = 1,
-  }) => TextField(
-    controller: controller,
-    onChanged: (_) => _edited(),
-    onEditingComplete: _flush,
-    minLines: lines,
-    maxLines: secret ? 1 : (lines == 1 ? 1 : lines + 3),
-    obscureText: secret && _obscure,
-    obscuringCharacter: '•',
-    autocorrect: false,
-    enableSuggestions: !secret,
-    enableIMEPersonalizedLearning: !secret,
-    keyboardType: secret
-        ? TextInputType.visiblePassword
-        : url
-        ? TextInputType.url
-        : (lines > 1 ? TextInputType.multiline : TextInputType.text),
-    style: lines > 1 ? const TextStyle(fontFamily: 'monospace', fontSize: 13) : null,
-    decoration: InputDecoration(
-      hintText: hint,
-      suffixIcon: secret
-          ? IconButton(
-              tooltip: _obscure ? context.l10n.engineFieldShow : context.l10n.commonHide,
-              icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-              onPressed: () => setState(() => _obscure = !_obscure),
-            )
-          : null,
+  }) => SecureWindowScope(
+    enabled: secret,
+    child: TextField(
+      controller: controller,
+      onChanged: (_) => _edited(),
+      onEditingComplete: _flush,
+      minLines: lines,
+      maxLines: secret ? 1 : (lines == 1 ? 1 : lines + 3),
+      obscureText: secret && _obscure,
+      obscuringCharacter: '•',
+      autocorrect: false,
+      enableSuggestions: !secret,
+      enableIMEPersonalizedLearning: !secret,
+      keyboardType: secret
+          ? TextInputType.visiblePassword
+          : url
+          ? TextInputType.url
+          : (lines > 1 ? TextInputType.multiline : TextInputType.text),
+      style: lines > 1 ? const TextStyle(fontFamily: 'monospace', fontSize: 13) : null,
+      decoration: InputDecoration(
+        hintText: hint,
+        suffixIcon: secret
+            ? IconButton(
+                tooltip: _obscure ? context.l10n.engineFieldShow : context.l10n.commonHide,
+                icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              )
+            : null,
+      ),
     ),
   );
 

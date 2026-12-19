@@ -28,6 +28,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'share_code_widgets.dart';
 import 'share_out.dart';
+import '../common/secure_window_scope.dart';
 
 /// The link (or file) for [payload], and the ways out.
 class ShareCodePanel extends ConsumerStatefulWidget {
@@ -392,18 +393,20 @@ class _GistLinkState extends ConsumerState<_GistLink> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    key: const ValueKey('share-code-gist-token'),
-                    controller: _token,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: l10n.pluginsGitHubToken,
-                      hintText: l10n.pluginsGistPermissionNeeded,
-                      errorText: _error,
+                  SecureWindowScope(
+                    child: TextField(
+                      key: const ValueKey('share-code-gist-token'),
+                      controller: _token,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: l10n.pluginsGitHubToken,
+                        hintText: l10n.pluginsGistPermissionNeeded,
+                        errorText: _error,
+                      ),
+                      onSubmitted: (_) => _make(),
                     ),
-                    onSubmitted: (_) => _make(),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(

@@ -28226,11 +28226,11 @@ class L10nEs extends L10n {
 
   @override
   String get shellUsagePrivacyStats =>
-      'Las estadísticas anónimas están activadas por defecto y nunca incluyen chats, archivos ni datos de cuenta. Puedes desactivarlas en Ajustes › Privacidad y compartir.';
+      'Las estadísticas anónimas están desactivadas por defecto y nunca incluyen chats, archivos ni datos de cuenta. Puedes activarlas en Ajustes › Privacidad y compartir.';
 
   @override
   String get shellUsagePrivacyAndroid =>
-      'Aunque desactives las estadísticas anónimas, Android sigue informando actividad diaria básica. El reconocimiento de texto y el emparejamiento por QR usan Google ML Kit, cuyo SDK puede enviar sus propias métricas a Google con independencia de este ajuste.';
+      'El reconocimiento de texto y el emparejamiento por QR usan Google ML Kit, cuyo SDK puede enviar sus propias métricas a Google con independencia de este ajuste.';
 
   @override
   String get shellSearchChats => 'Buscar chats';
@@ -36230,7 +36230,7 @@ class L10nEs extends L10n {
       'Solo registra recuentos de funciones, consumo de tokens e información de dispositivo/versión; sin chats, tarjetas, archivos ni cuentas. No controla las estadísticas de Google ML Kit SDK.';
 
   @override
-  String get usageNoticeBody => 'Sin chats ni datos personales.\nDesactívalo cuando quieras.';
+  String get usageNoticeBody => 'Sin chats ni datos personales.\nDesactivado salvo que lo actives.';
 
   @override
   String get usageUpgradeNotice =>
@@ -36238,7 +36238,7 @@ class L10nEs extends L10n {
 
   @override
   String get usageV4Welcome =>
-      'Resúmenes diarios de funciones y consumo de tokens. Sin chats. Desactívalo cuando quieras.';
+      'Resúmenes diarios de funciones y consumo de tokens. Sin chats. Desactivado salvo que lo actives.';
 
   @override
   String get usageV4Notice => 'Resúmenes diarios de uso de funciones, tokens y fallos. Sin chats.';
@@ -36251,7 +36251,7 @@ class L10nEs extends L10n {
 
   @override
   String get usageStatsAndroidFooter =>
-      'Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Si se desactiva, Android solo registra actividad diaria básica.';
+      'Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Desactivadas por defecto; no se recopila ni envía nada si están desactivadas.';
 
   @override
   String viewArtifactSaved(String value) {

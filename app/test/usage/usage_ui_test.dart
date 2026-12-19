@@ -15,7 +15,9 @@ import 'package:dsh_app/ui/onboarding/usage_notice_row.dart';
 import 'package:dsh_app/ui/onboarding/welcome_page.dart';
 import 'package:dsh_app/ui/settings/usage_stats_section.dart';
 import 'package:dsh_app/ui/settings/privacy_page.dart';
+import 'package:dsh_app/usage/usage_ledger.dart';
 import 'package:dsh_app/usage/usage_stats.dart';
+import 'package:dsh_app/usage/usage_v4_ledger.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -109,30 +111,31 @@ void main() {
       });
     }
 
-    testWidgets('on by default; seeing it marks the person as told', (tester) async {
+    testWidgets('off by default; seeing it marks the person as told', (tester) async {
       await _pumpWelcome(tester);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
       final state = _container(tester).read(usageStatsProvider);
-      expect(state.enabled, isTrue);
+      expect(state.enabled, isFalse);
       expect(state.noticed, isTrue);
-      expect(tester.widget<Switch>(find.byKey(_switch)).value, isTrue);
+      expect(tester.widget<Switch>(find.byKey(_switch)).value, isFalse);
       expect((await tester.runAsync(_stored))![UsageStatsController.noticedKey], isTrue);
+      expect((await tester.runAsync(_stored))![UsageStatsController.enabledKey], isNull);
     });
 
-    testWidgets('one tap anywhere on the row turns it off, and back on', (tester) async {
+    testWidgets('one tap anywhere on the row turns it on, and back off', (tester) async {
       await _pumpWelcome(tester);
       await tester.tap(find.text(appL10n.usageNoticeBody));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
-      expect(_container(tester).read(usageStatsProvider).enabled, isFalse);
-      expect(tester.widget<Switch>(find.byKey(_switch)).value, isFalse);
-      expect((await tester.runAsync(_stored))![UsageStatsController.enabledKey], isFalse);
+      expect(_container(tester).read(usageStatsProvider).enabled, isTrue);
+      expect(tester.widget<Switch>(find.byKey(_switch)).value, isTrue);
+      expect((await tester.runAsync(_stored))![UsageStatsController.enabledKey], isTrue);
 
       await tester.tap(find.byKey(_switch));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
-      expect(_container(tester).read(usageStatsProvider).enabled, isTrue);
+      expect(_container(tester).read(usageStatsProvider).enabled, isFalse);
     });
 
     testWidgets('reads as one switch to a screen reader', (tester) async {
@@ -153,6 +156,13 @@ void main() {
     );
 
     testWidgets('the page counts as being told; the switch turns it all off', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        UsageStatsController.enabledKey: true,
+        UsageStatsController.noticedKey: true,
+        UsageStatsController.iidKey: 'stored-id',
+        UsageStatsController.daysKey: UsageLedger().encode(),
+        UsageStatsController.v4LedgerKey: UsageV4Ledger().encode(),
+      });
       await pumpPrivacy(tester);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
@@ -169,7 +179,11 @@ void main() {
       expect(tester.widget<Switch>(find.descendant(of: tile, matching: find.byType(Switch))).value, isFalse);
       final stored = (await tester.runAsync(_stored))!;
       expect(stored[UsageStatsController.enabledKey], isFalse);
-      for (final key in [UsageStatsController.iidKey, UsageStatsController.daysKey]) {
+      for (final key in [
+        UsageStatsController.iidKey,
+        UsageStatsController.daysKey,
+        UsageStatsController.v4LedgerKey,
+      ]) {
         expect(stored.containsKey(key), isFalse, reason: key);
       }
     });

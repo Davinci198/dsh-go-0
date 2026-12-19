@@ -24,6 +24,7 @@ import '../../settings/settings_widgets.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'channel_draft.dart';
+import '../../common/secure_window_scope.dart';
 
 class ChannelBasicsSection extends StatelessWidget {
   const ChannelBasicsSection({
@@ -207,21 +208,23 @@ class ChannelBasicsSection extends StatelessWidget {
                       : l10n.modelChannelKeyKeep(keyTail?.isNotEmpty == true ? '…$keyTail' : '••••'),
                   trailing: FormSmallButton(label: l10n.commonPaste, onPressed: enabled ? onPaste : null),
                   child: StatefulBuilder(
-                    builder: (context, setLocal) => TextField(
-                      key: const ValueKey('channel-key'),
-                      controller: draft.key,
-                      enabled: enabled,
-                      autocorrect: false,
-                      enableIMEPersonalizedLearning: false,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) => onKeyEdited(),
-                      decoration: InputDecoration(
-                        hintText: 'sk-…',
-                        error: keyError == null ? null : const SizedBox.shrink(),
-                        suffixIcon: IconButton(
-                          tooltip: draft.key.masked ? l10n.engineFieldShow : l10n.commonHide,
-                          icon: Icon(draft.key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                          onPressed: () => setLocal(() => draft.key.masked = !draft.key.masked),
+                    builder: (context, setLocal) => SecureWindowScope(
+                      child: TextField(
+                        key: const ValueKey('channel-key'),
+                        controller: draft.key,
+                        enabled: enabled,
+                        autocorrect: false,
+                        enableIMEPersonalizedLearning: false,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => onKeyEdited(),
+                        decoration: InputDecoration(
+                          hintText: 'sk-…',
+                          error: keyError == null ? null : const SizedBox.shrink(),
+                          suffixIcon: IconButton(
+                            tooltip: draft.key.masked ? l10n.engineFieldShow : l10n.commonHide,
+                            icon: Icon(draft.key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                            onPressed: () => setLocal(() => draft.key.masked = !draft.key.masked),
+                          ),
                         ),
                       ),
                     ),

@@ -11,6 +11,7 @@ import '../../theme/theme.dart';
 import '../render/markdown_body.dart';
 import '../widgets/chat_card.dart';
 import '../widgets/question_card.dart';
+import '../../common/secure_window_scope.dart';
 
 /// Which card a backend's question needs: a plan to approve, a sign-in step,
 /// or DSH's own question card.
@@ -329,17 +330,20 @@ class _AgentAuthCardState extends State<AgentAuthCard> {
               ],
               if (freeText) ...[
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _input,
-                  obscureText: secret,
-                  enableSuggestions: !secret,
-                  autocorrect: !secret,
-                  decoration: InputDecoration(
-                    hintText: l10n.agentAuthInputHint,
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: AppShape.radiusSm),
+                SecureWindowScope(
+                  enabled: secret,
+                  child: TextField(
+                    controller: _input,
+                    obscureText: secret,
+                    enableSuggestions: !secret,
+                    autocorrect: !secret,
+                    decoration: InputDecoration(
+                      hintText: l10n.agentAuthInputHint,
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: AppShape.radiusSm),
+                    ),
+                    onSubmitted: (value) => value.trim().isEmpty ? null : _answer(custom: value.trim()),
                   ),
-                  onSubmitted: (value) => value.trim().isEmpty ? null : _answer(custom: value.trim()),
                 ),
               ],
               const SizedBox(height: 12),

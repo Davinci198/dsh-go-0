@@ -581,7 +581,7 @@ test('Claude 6-slot model mapping, custom headers, stale row/token cleanup, data
   await f.run({
     op: 'channel-save',
     name: 'LAN Gateway',
-    endpoints: { openai: 'http://192.168.1.50:11434/v1' },
+    endpoints: { openai: 'https://192.168.1.50:11434/v1' },
     models: ['qwen3-coder'],
     transport: 'gateway',
     fallbackIds: ['claude-slots'],
@@ -603,15 +603,17 @@ test('Claude 6-slot model mapping, custom headers, stale row/token cleanup, data
   assert.equal(route.fallbacks[0].channel.id, 'claude-slots');
   assert.equal(route.fallbacks[0].token, KEY_A);
 
-  // Public HTTP is still rejected even in gateway mode.
-  const badUrl = await f.run({
-    op: 'channel-save',
-    name: 'Public HTTP',
-    endpoints: { openai: 'http://relay.example.com/v1' },
-    transport: 'gateway',
-    key: KEY_A,
-  });
-  assert.equal(badUrl.error.code, 'api-key-url-invalid');
+  // Public HTTP and plain-HTTP LAN endpoints are both rejected, even in gateway mode.
+  for (const bad of ['http://relay.example.com/v1', 'http://192.168.1.50:11434/v1', 'http://10.0.0.5/v1', 'http://box.local/v1']) {
+    const badUrl = await f.run({
+      op: 'channel-save',
+      name: `HTTP ${bad}`,
+      endpoints: { openai: bad },
+      transport: 'gateway',
+      key: KEY_A,
+    });
+    assert.equal(badUrl.error.code, 'api-key-url-invalid', bad);
+  }
 
   // 3. Simulated host restart with a NEW gateway port and loopback token refreshes claude/channels.json before open().
   const gw2 = createMockGatewayModule({ port: 54321, token: 'newloopbacktoken9876543210fedcba' });

@@ -148,6 +148,43 @@ void main() {
       });
     }
 
+    test('pre-answer trickle ICE candidate floods fail the negotiation attempt', () async {
+      final control = _SignalControl();
+      final network = FakeRtcNetwork();
+      final opening = WebRtcTransport.negotiate(
+        control: control,
+        connector: network.connector,
+        iceServers: (_) async => [],
+        timeout: const Duration(seconds: 5),
+      );
+      final rejected = expectLater(
+        opening,
+        throwsA(
+          isA<WebRtcUnavailable>().having(
+            (error) => error.message,
+            'message',
+            contains('Too many ICE candidates'),
+          ),
+        ),
+      );
+      await _eventually(() => control.signals.contains('signal.ice'));
+      final onSignal = control.onSignal!;
+      for (var i = 0; i < 65; i++) {
+        onSignal(
+          ControlFrame('signal.ice', {
+            'candidate': {
+              'candidate': 'candidate:$i 1 udp 2122260223 192.168.1.30 40000 typ host',
+              'sdpMid': '0',
+            },
+          }),
+        );
+      }
+
+      await rejected;
+      expect(network.clients.single.closed, isTrue);
+      expect(control.closed, isFalse, reason: 'direct failure falls back to Relay on the same Control');
+    });
+
     test('selected data plane ignores late ICE but an active DataChannel close still ends Control', () async {
       final control = _SignalControl();
       final network = FakeRtcNetwork();

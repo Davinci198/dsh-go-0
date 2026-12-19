@@ -6,13 +6,11 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.R
 import android.content.Context
-import android.net.InetAddresses
 import android.os.Build
 import android.provider.Settings
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
 import io.github.muntashirakon.adb.android.AdbMdns
 import java.io.File
-import java.net.InetAddress
 import java.security.PrivateKey
 import java.security.cert.Certificate
 import java.util.concurrent.TimeUnit
@@ -99,11 +97,11 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
     fun pair(code: String, port: Int?): Map<String, Any?> {
         if (!code.matches(Regex("\\d{6}"))) return fail(AppStrings.get(context, R.string.pairing_invalid_code))
         val discovered = pairDiscovery.current()
-        val host = if (port != null) loopback() else discovered?.address ?: loopback()
         val target = port ?: discovered?.port ?: return fail(AppStrings.get(context, R.string.pairing_port_missing))
         if (target !in 1..65535) return fail(AppStrings.get(context, R.string.background_adb_invalid_port))
         return try {
-            val ok = manager.pair(host.hostAddress ?: "127.0.0.1", target, code)
+            // mDNS only contributes the port; the pairing code always goes to the local adbd.
+            val ok = manager.pair("127.0.0.1", target, code)
             if (ok) { pairedFlag.parentFile?.mkdirs(); pairedFlag.writeText("ok"); onChanged() }
             mapOf("ok" to ok, "reason" to if (ok) null else AppStrings.get(context, R.string.pairing_failed))
         } catch (e: Exception) {
@@ -143,8 +141,9 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
                 // from its short-lived pairing port. Manual input targets this device.
                 manager.connect("127.0.0.1", port)
             } else if (discovered != null) {
+                // mDNS only contributes the port; never target a discovered address.
                 val cached = runCatching {
-                    manager.connect(discovered.address.hostAddress ?: "127.0.0.1", discovered.port)
+                    manager.connect("127.0.0.1", discovered.port)
                 }.getOrDefault(false)
                 if (!wanted(op)) return null
                 if (cached) true else {
@@ -257,6 +256,5 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
         runCatching { connectMdns?.stop() }; connectMdns = null
     }
 
-    private fun loopback(): InetAddress = InetAddresses.parseNumericAddress("127.0.0.1")
     private fun fail(reason: String): Map<String, Any?> = mapOf("ok" to false, "reason" to reason)
 }

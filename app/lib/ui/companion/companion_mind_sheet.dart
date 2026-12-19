@@ -27,6 +27,7 @@ import '../settings/settings_widgets.dart';
 import '../tavern/tavern_channels_page.dart' show pickTavernModel;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../common/secure_window_scope.dart';
 
 String companionMindLabel(L10n l10n, CompanionMind mind) => switch (mind) {
   CompanionMind(provider: 'deepseek', model: 'deepseek-flash') => l10n.companionModelFlash,
@@ -387,20 +388,22 @@ class _CompanionOtherMindSheetState extends ConsumerState<CompanionOtherMindShee
                             error: _keyError,
                             helper: l10n.tavernChannelKeyOptional,
                             trailing: FormSmallButton(label: l10n.commonPaste, onPressed: () => unawaited(_paste())),
-                            child: TextField(
-                              key: const ValueKey('companion-mind-key'),
-                              controller: _key,
-                              autocorrect: false,
-                              enableIMEPersonalizedLearning: false,
-                              textInputAction: TextInputAction.next,
-                              onChanged: (_) => _edited(),
-                              decoration: field(
-                                'sk-…',
-                                _keyError,
-                                suffix: IconButton(
-                                  tooltip: _key.masked ? l10n.engineFieldShow : l10n.commonHide,
-                                  icon: Icon(_key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                                  onPressed: () => setState(() => _key.masked = !_key.masked),
+                            child: SecureWindowScope(
+                              child: TextField(
+                                key: const ValueKey('companion-mind-key'),
+                                controller: _key,
+                                autocorrect: false,
+                                enableIMEPersonalizedLearning: false,
+                                textInputAction: TextInputAction.next,
+                                onChanged: (_) => _edited(),
+                                decoration: field(
+                                  'sk-…',
+                                  _keyError,
+                                  suffix: IconButton(
+                                    tooltip: _key.masked ? l10n.engineFieldShow : l10n.commonHide,
+                                    icon: Icon(_key.masked ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                                    onPressed: () => setState(() => _key.masked = !_key.masked),
+                                  ),
                                 ),
                               ),
                             ),

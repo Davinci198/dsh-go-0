@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:dartssh2/src/kex/kex_x25519.dart';
+import 'package:dartssh2/src/message/msg_kex_dh.dart';
 import 'package:dartssh2/src/message/msg_kex_ecdh.dart';
 import 'package:dartssh2/src/message/msg_kex.dart';
 import 'package:dartssh2/src/ssh_message.dart';
@@ -646,6 +647,108 @@ void main() {
     });
   });
 
+  group('receive buffer bound, handler pause and GEX group validation', () {
+    test('rejects a raw socket chunk over the receive buffer bound', () async {
+      final socket = _CaptureSSHSocket();
+      final transport = SSHTransport(socket);
+      final failed = expectLater(
+        transport.done,
+        throwsA(
+          isA<SSHPacketError>().having(
+            (error) => error.message,
+            'message',
+            contains('Receive buffer limit'),
+          ),
+        ),
+      );
+
+      socket.addIncomingBytes(Uint8List(256 * 1024 + 1));
+
+      await failed;
+      expect(transport.isClosed, isTrue);
+      expect(socket.destroyed, isTrue);
+    });
+
+    test('pauses the socket subscription while onVerifyHostKey is pending', () async {
+      final socket = _CaptureSSHSocket();
+      final verifyStarted = Completer<(String, Uint8List)>();
+      final verifyResult = Completer<bool>();
+      final transport = SSHTransport(
+        socket,
+        disableHostkeyVerification: true,
+        onVerifyHostKey: (type, fingerprint) {
+          if (!verifyStarted.isCompleted) {
+            verifyStarted.complete((type, fingerprint));
+          }
+          return verifyResult.future;
+        },
+      );
+      setPrivate(transport, '_remoteVersion', 'SSH-2.0-test');
+      setPrivate(
+        transport,
+        '_localKexInit',
+        Uint8List.fromList([20, 1, 2, 3]),
+      );
+      setPrivate(
+        transport,
+        '_remoteKexInit',
+        Uint8List.fromList([20, 4, 5, 6]),
+      );
+      setPrivate(transport, '_kexType', SSHKexType.x25519);
+      setPrivate(transport, '_hostkeyType', SSHHostkeyType.ed25519);
+      setPrivate(
+        transport,
+        '_clientCipherType',
+        SSHCipherType.chacha20poly1305,
+      );
+      setPrivate(transport, '_kexInProgress', true);
+      setPrivate(transport, '_kex', SSHKexX25519());
+
+      final reply = _encodeKexEcdhReply(
+        hostPublicKey: Uint8List.fromList(List<int>.filled(32, 1)),
+        ecdhPublicKey: SSHKexX25519().publicKey,
+        signature: Uint8List(4),
+      );
+      socket.addIncomingBytes(SSHPacket.pack(reply, align: 8));
+
+      final started = await verifyStarted.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      expect(started.$1, SSHHostkeyType.ed25519.name);
+      expect(started.$2, isNotEmpty);
+      expect(socket.streamPaused, isTrue);
+      expect(socket.pauseCount, greaterThan(0));
+
+      // While the prompt is pending, a flooding server must not get new
+      // events delivered into the receive buffer.
+      final deliveredBefore = socket.deliveredChunks;
+      socket.addIncomingBytes(Uint8List(1024 * 1024));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(socket.deliveredChunks, deliveredBefore);
+      expect(transport.isClosed, isFalse);
+
+      final failed = expectLater(
+        transport.done,
+        throwsA(isA<SSHHostkeyError>()),
+      );
+      verifyResult.complete(false);
+      await failed;
+      expect(transport.isClosed, isTrue);
+    });
+
+    test('rejects an oversized GEX modulus in the reply handler', () async {
+      final socket = _CaptureSSHSocket();
+      final transport = SSHTransport(socket);
+      final p = (BigInt.one << 8192) + BigInt.one;
+      final payload = SSH_Message_KexDH_GexGroup(p: p, g: BigInt.two).encode();
+
+      await expectLater(
+        invokePrivate(transport, '_handleMessageKexGexReply', [payload]),
+        throwsA(isA<SSHHandshakeError>()),
+      );
+      await transport.close();
+    });
+  });
+
   group('rekey() reports when the new keys are in effect', () {
     /// Puts [transport] in the state a rekey starts from: version strings
     /// exchanged, algorithms negotiated, first exchange already done.
@@ -876,12 +979,33 @@ void main() {
 }
 
 class _CaptureSSHSocket implements SSHSocket {
-  final _inputController = StreamController<Uint8List>();
+  _CaptureSSHSocket() {
+    _inputController = StreamController<Uint8List>(
+      onPause: () {
+        streamPaused = true;
+        pauseCount++;
+      },
+      onResume: () {
+        streamPaused = false;
+        resumeCount++;
+      },
+    );
+  }
+
+  late final StreamController<Uint8List> _inputController;
   final _doneCompleter = Completer<void>();
   final packets = <Uint8List>[];
+  int pauseCount = 0;
+  int resumeCount = 0;
+  int deliveredChunks = 0;
+  bool streamPaused = false;
+  bool destroyed = false;
 
   @override
-  Stream<Uint8List> get stream => _inputController.stream;
+  Stream<Uint8List> get stream => _inputController.stream.map((chunk) {
+        deliveredChunks++;
+        return chunk;
+      });
 
   @override
   StreamSink<List<int>> get sink => _CaptureSink(packets);
@@ -903,6 +1027,7 @@ class _CaptureSSHSocket implements SSHSocket {
 
   @override
   void destroy() {
+    destroyed = true;
     if (!_doneCompleter.isCompleted) {
       _doneCompleter.complete();
     }

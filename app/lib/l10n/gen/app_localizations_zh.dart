@@ -26564,11 +26564,10 @@ class L10nZh extends L10n {
   String get shellUsagePrivacyBody => '引擎跑在本机不代表模型离线。云模型、远程主机和第三方插件可能由对应服务处理数据；开启读屏等功能后，相关内容也可能发给当前模型。';
 
   @override
-  String get shellUsagePrivacyStats => '匿名统计默认开启，不含对话、文件和账号信息，可在「设置 › 隐私与分享」关闭。';
+  String get shellUsagePrivacyStats => '匿名统计默认关闭，不含对话、文件和账号信息，可在「设置 › 隐私与分享」开启。';
 
   @override
-  String get shellUsagePrivacyAndroid =>
-      '关闭匿名统计后，Android 仍会上报基础日活。文字识别与扫码配对使用 Google ML Kit，其 SDK 可能独立向 Google 上报统计，不受本开关控制。';
+  String get shellUsagePrivacyAndroid => '文字识别与扫码配对使用 Google ML Kit，其 SDK 可能独立向 Google 上报统计，不受本开关控制。';
 
   @override
   String get shellSearchChats => '搜索对话';
@@ -34005,13 +34004,13 @@ class L10nZh extends L10n {
   String get usageStatsFooter => '仅统计功能次数、token 用量和设备/版本信息，不含对话、角色卡、文件和账号。不影响 Google ML Kit SDK 的统计。';
 
   @override
-  String get usageNoticeBody => '不含对话和个人信息，可随时关闭';
+  String get usageNoticeBody => '不含对话和个人信息，默认关闭，开启后才会收集和发送。';
 
   @override
   String get usageUpgradeNotice => '新增匿名使用统计，帮我们把 DSH Go 做得更好。\n不含对话和个人信息。';
 
   @override
-  String get usageV4Welcome => '按日汇总功能与模型用量，不含对话，可随时关闭。';
+  String get usageV4Welcome => '按日汇总功能与模型用量，不含对话，开启后才会收集和发送。';
 
   @override
   String get usageV4Notice => '按日汇总功能使用、模型用量和崩溃情况，不含对话。';
@@ -34023,7 +34022,7 @@ class L10nZh extends L10n {
   String get usageUpgradeOff => '关闭';
 
   @override
-  String get usageStatsAndroidFooter => '上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。';
+  String get usageStatsAndroidFooter => '上报匿名功能统计（不含对话、文件和账号）。默认关闭，关闭时不收集也不发送任何数据。';
 
   @override
   String viewArtifactSaved(String value) {

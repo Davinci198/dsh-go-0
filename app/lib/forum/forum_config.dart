@@ -22,14 +22,22 @@ const forumApplicationName = 'dsh-go';
 const forumScopes = ['read', 'write', 'notifications', 'session_info'];
 
 /// Turns a typed address into a base URL: https by default, no trailing
-/// slash, no path. Null for anything that isn't a web address.
+/// slash, no path. Null for anything that isn't a web address. Plain HTTP is
+/// allowed only on loopback (development); any remote forum would carry the
+/// User-Api-Key header in cleartext.
 String? normalizeForumBaseUrl(String input) {
   var text = input.trim();
   if (text.isEmpty) return null;
   if (!text.contains('://')) text = 'https://$text';
   final uri = Uri.tryParse(text);
-  if (uri == null || uri.host.isEmpty || !uri.host.contains('.') && uri.host != 'localhost') return null;
-  if (uri.scheme != 'https' && uri.scheme != 'http') return null;
+  if (uri == null || uri.host.isEmpty || !uri.host.contains('.') && !isLoopbackHost(uri.host)) return null;
+  final loopback = isLoopbackHost(uri.host);
+  if (uri.scheme != 'https' && !(uri.scheme == 'http' && loopback)) return null;
   final path = uri.path.endsWith('/') ? uri.path.substring(0, uri.path.length - 1) : uri.path;
   return Uri(scheme: uri.scheme, host: uri.host, port: uri.hasPort ? uri.port : null, path: path).toString();
+}
+
+bool isLoopbackHost(String host) {
+  final h = host.toLowerCase();
+  return h == 'localhost' || h == '127.0.0.1' || h == '::1' || h == '[::1]';
 }

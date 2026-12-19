@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../transport/peer_connection.dart' show RemoteIceServer;
 import '../util/bytes.dart';
@@ -15,6 +16,10 @@ part 'gateway.dart';
 
 /// Default hosted Server (李国宝's deployment).
 final Uri defaultRemoteServer = Uri.parse('https://dsh.r2049.cn');
+
+/// Upper bound on a Server REST response body; these endpoints return small
+/// JSON documents, so a larger response is rejected and its request aborted.
+const int _maxResponseBytes = 2 * 1024 * 1024;
 
 /// Normalizes a user-entered Server address to an origin without a trailing
 /// slash. HTTPS is required except for loopback / private-network hosts
@@ -667,7 +672,20 @@ class RemoteServerApi {
       final response = await req.close();
       final String text;
       try {
-        text = await utf8.decodeStream(response);
+        final buffer = BytesBuilder(copy: false);
+        await for (final chunk in response) {
+          if (buffer.length + chunk.length > _maxResponseBytes) {
+            req.done.ignore();
+            req.abort();
+            throw RemoteApiException(
+              'INVALID_MESSAGE',
+              'The server response exceeds the size limit.',
+              status: response.statusCode,
+            );
+          }
+          buffer.add(chunk);
+        }
+        text = utf8.decode(buffer.takeBytes());
       } on FormatException {
         if (response.statusCode >= 300) return (response.statusCode, '');
         throw RemoteApiException(
@@ -685,6 +703,7 @@ class RemoteServerApi {
       (status, text) = await run().timeout(timeout);
     } on TimeoutException catch (error) {
       expired = error;
+      request?.done.ignore();
       request?.abort();
       throw const RemoteApiException('CONNECTION_FAILED', 'The server request timed out.', retryable: true);
     } on SocketException catch (error) {

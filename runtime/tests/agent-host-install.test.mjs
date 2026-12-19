@@ -78,7 +78,7 @@ async function fixture(body, options = {}) {
       const {createDiagnosticLog} = await import(${JSON.stringify(diagnosticLogUrl)});
       const root = ${JSON.stringify(root)}, bin = ${JSON.stringify(bin)}, agyDir = join(root,'install');
       ${options.agy ? `const {agyRelease} = await import(${JSON.stringify(new URL('agent-install.js', options.bridge ? bridgeHubUrl : hubUrl).href)});
-        Object.assign(agyRelease,{manifests:${JSON.stringify(`${options.agy}/manifests`)},platform:'test',dir:agyDir});` : ''}
+        Object.assign(agyRelease,{manifests:${JSON.stringify(`${options.agy}/manifests`)},platform:'test',dir:agyDir${options.agyMaxDownloadBytes === undefined ? '' : `,maxDownloadBytes:${JSON.stringify(options.agyMaxDownloadBytes)}`}});` : ''}
       const command = name => join(bin, name + (process.platform === 'win32' ? '.cmd' : ''));
       let releaseOld, enteredOld;
       const oldEntered = new Promise(resolve => { enteredOld = resolve; });
@@ -238,11 +238,11 @@ function agyFixtureArchive() {
 }
 
 /** Serves the test platform's manifest; `archive` answers the download. */
-async function agyServer(t, { sha512, archive = (response, bytes) => response.end(bytes) } = {}) {
+async function agyServer(t, { sha512, archive = (response, bytes) => response.end(bytes), manifestUrl = base => `${base}/cli_test.tar.gz` } = {}) {
   const bytes = agyFixtureArchive();
   const server = createServer((request, response) => {
     if (request.url === '/manifests/test.json') {
-      response.end(JSON.stringify({ version: '9.9.9', url: `${base}/cli_test.tar.gz`, sha512: sha512 ?? createHash('sha512').update(bytes).digest('hex') }));
+      response.end(JSON.stringify({ version: '9.9.9', url: manifestUrl(base), sha512: sha512 ?? createHash('sha512').update(bytes).digest('hex') }));
     } else if (request.url === '/cli_test.tar.gz') archive(response, bytes);
     else response.writeHead(404).end();
   });
@@ -289,6 +289,28 @@ for (const bridge of [false, true]) {
     assert.equal(r.result.ok, false);
     assert.equal(r.stages.at(-1), 'failed');
     assert.match(r.result.tail.at(-1), /^Download failed: HTTP 503 from 127\.0\.0\.1:\d+$/);
+    assert.deepEqual([r.installed, r.temp], [[], []]);
+  });
+
+  test(`${name} agy manifest payload on another host is rejected`, async t => {
+    const agy = await agyServer(t, { manifestUrl: base => `${base.replace('127.0.0.1', 'localhost')}/cli_test.tar.gz` });
+    const r = await fixture(installAgy, { bridge, agy });
+    assert.equal(r.result.ok, false);
+    assert.equal(r.stages.at(-1), 'failed');
+    assert.match(r.result.tail.join('\n'), /unexpected download host/);
+    assert.deepEqual([r.installed, r.temp], [[], []]);
+  });
+
+  test(`${name} agy download stops at the byte limit without installing`, async t => {
+    const agy = await agyServer(t, { archive: (response, bytes) => {
+      // No Content-Length: the streaming byte counter enforces the cap.
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      response.end(bytes);
+    } });
+    const r = await fixture(installAgy, { bridge, agy, agyMaxDownloadBytes: 16 });
+    assert.equal(r.result.ok, false);
+    assert.equal(r.stages.at(-1), 'failed');
+    assert.match(r.result.tail.join('\n'), /16 byte limit/);
     assert.deepEqual([r.installed, r.temp], [[], []]);
   });
 

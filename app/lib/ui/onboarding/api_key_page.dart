@@ -15,6 +15,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 import '../common/brief_notice.dart';
+import '../common/secure_window_scope.dart';
 
 /// Removes whitespace a copy/paste may have picked up; keys never contain spaces.
 String normalizeApiKey(String raw) => raw.replaceAll(RegExp(r'\s'), '');
@@ -196,41 +197,43 @@ class _ApiKeyPageState extends ConsumerState<ApiKeyPage> with FieldPaste<ApiKeyP
     final key = normalizeApiKey(_controller.text);
     final warning = apiKeyWarning(key);
     return [
-      TextField(
-        controller: _controller,
-        focusNode: _focus,
-        obscureText: _obscure,
-        obscuringCharacter: '•',
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        keyboardType: TextInputType.visiblePassword,
-        textInputAction: TextInputAction.done,
-        autofillHints: const [AutofillHints.password],
-        onSubmitted: (_) => _save(),
-        style: AppType.mono(size: 15, color: scheme.onSurface, height: 1.4),
-        decoration: InputDecoration(
-          hintText: 'sk-…',
-          hintStyle: AppType.mono(size: 15, color: colors.textTertiary, height: 1.4),
-          contentPadding: const EdgeInsets.fromLTRB(16, 15, 8, 15),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (key.isEmpty)
-                TextButton(onPressed: _paste, child: Text(l10n.commonPaste))
-              else
+      SecureWindowScope(
+        child: TextField(
+          controller: _controller,
+          focusNode: _focus,
+          obscureText: _obscure,
+          obscuringCharacter: '•',
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          keyboardType: TextInputType.visiblePassword,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          onSubmitted: (_) => _save(),
+          style: AppType.mono(size: 15, color: scheme.onSurface, height: 1.4),
+          decoration: InputDecoration(
+            hintText: 'sk-…',
+            hintStyle: AppType.mono(size: 15, color: colors.textTertiary, height: 1.4),
+            contentPadding: const EdgeInsets.fromLTRB(16, 15, 8, 15),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (key.isEmpty)
+                  TextButton(onPressed: _paste, child: Text(l10n.commonPaste))
+                else
+                  IconButton(
+                    tooltip: l10n.shellClearField,
+                    icon: const Icon(AppIcons.close, size: 20),
+                    onPressed: _controller.clear,
+                  ),
                 IconButton(
-                  tooltip: l10n.shellClearField,
-                  icon: const Icon(AppIcons.close, size: 20),
-                  onPressed: _controller.clear,
+                  tooltip: _obscure ? l10n.shellShow : l10n.commonHide,
+                  icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
+                  onPressed: () => setState(() => _obscure = !_obscure),
                 ),
-              IconButton(
-                tooltip: _obscure ? l10n.shellShow : l10n.commonHide,
-                icon: Icon(_obscure ? AppIcons.showSecret : AppIcons.hideSecret, size: 20),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-              const SizedBox(width: 4),
-            ],
+                const SizedBox(width: 4),
+              ],
+            ),
           ),
         ),
       ),

@@ -14,6 +14,7 @@ import '../common/risk_notice.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import 'phone_widgets.dart';
+import '../common/secure_window_scope.dart';
 
 String androidShellErrorText(L10n l10n, String code) => switch (code) {
   'disabled' => l10n.androidShellErrorDisabled,
@@ -396,19 +397,21 @@ class _AdbInputDialogState extends State<_AdbInputDialog> {
           children: [
             Text(widget.pairing ? l10n.androidShellPairPortHint : l10n.androidShellConnectPortHint),
             if (widget.pairing)
-              TextField(
-                key: const ValueKey('android-shell-pair-code'),
-                controller: _code,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                enableIMEPersonalizedLearning: false,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: l10n.androidShellPairCode),
-                onChanged: (_) => setState(() {}),
+              SecureWindowScope(
+                child: TextField(
+                  key: const ValueKey('android-shell-pair-code'),
+                  controller: _code,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(labelText: l10n.androidShellPairCode),
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
             TextField(
               key: ValueKey(widget.pairing ? 'android-shell-pair-port' : 'android-shell-connect-port'),
