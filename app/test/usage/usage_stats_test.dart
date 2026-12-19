@@ -18,6 +18,7 @@ import 'package:dsh_app/state/phone_state.dart' show phoneChannelProvider;
 import 'package:dsh_app/usage/usage_ledger.dart';
 import 'package:dsh_app/usage/usage_net.dart';
 import 'package:dsh_app/usage/usage_stats.dart';
+import 'package:dsh_app/usage/usage_v4_ledger.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -221,7 +222,7 @@ void main() {
   });
 
   test('off by default purges telemetry stored by an older build on cold start', () async {
-    final ledger = UsageLedger()..count(UsageCount.turns, 3, DateTime(2026, 10, 27, 9));
+    final ledger = UsageLedger()..count(UsageCount.turns, DateTime(2026, 10, 27, 9));
     final v4 = UsageV4Ledger()..foreground(DateTime(2026, 10, 27, 9));
     final c = await start(
       prefs: {

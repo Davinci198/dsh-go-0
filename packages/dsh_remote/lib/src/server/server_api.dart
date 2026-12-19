@@ -671,11 +671,12 @@ class RemoteServerApi {
       }
       final response = await req.close();
       final String text;
+      final buffer = BytesBuilder(copy: false);
+      final chunks = StreamIterator<List<int>>(response);
       try {
-        final buffer = BytesBuilder(copy: false);
-        await for (final chunk in response) {
+        while (await chunks.moveNext()) {
+          final chunk = chunks.current;
           if (buffer.length + chunk.length > _maxResponseBytes) {
-            req.done.ignore();
             req.abort();
             throw RemoteApiException(
               'INVALID_MESSAGE',
@@ -693,6 +694,8 @@ class RemoteServerApi {
           'The server returned an invalid response body.',
           status: response.statusCode,
         );
+      } finally {
+        await chunks.cancel();
       }
       return (response.statusCode, text);
     }

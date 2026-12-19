@@ -489,6 +489,7 @@ void main() {
         overrides: pluginOverrides(fakeHost(client), marketApiHttp: mockHttp),
       );
       addTearDown(container.dispose);
+      await container.read(usageStatsProvider.notifier).setEnabled(true);
 
       // Fresh install -> reported.
       final freshJob = await container.read(pluginInstallsProvider.notifier).install(

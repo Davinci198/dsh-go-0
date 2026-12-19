@@ -236,12 +236,12 @@ function isLoopbackHost(hostname) {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
 }
 
-/** A base URL as the adapters accept it; Gateway mode also allows loopback HTTP. */
-export function checkedUrl(module, url, { allowLanHttp = false } = {}) {
+/** A base URL as the adapters accept it; plain HTTP only to loopback. */
+export function checkedUrl(module, url) {
   try {
     return module.validateCodexBaseUrl(url);
   } catch {
-    if (allowLanHttp && typeof url === 'string') {
+    if (typeof url === 'string') {
       const input = url.trim();
       if (input && !/[\s\\]/u.test(input) && !input.includes('?') && !input.includes('#')) {
         try {

@@ -121,7 +121,7 @@ function usesOf(channel, key, { rows, auth, bindings }, targetIds) {
 }
 
 /** The addresses the App sent, checked; an empty Gemini address (or any empty address in gateway mode) stays empty. */
-function endpointsOf(module, endpoints, { allowEmpty = false, allowLanHttp = false } = {}) {
+function endpointsOf(module, endpoints, { allowEmpty = false } = {}) {
   if (!isObject(endpoints) || Object.entries(endpoints).some(([protocol, address]) => !PROTOCOLS.includes(protocol)
     || typeof address !== 'string' || address.length > 2048)) {
     throw bad(`endpoints maps ${PROTOCOLS.join(', ')} to an address`);
@@ -129,7 +129,7 @@ function endpointsOf(module, endpoints, { allowEmpty = false, allowLanHttp = fal
   return Object.fromEntries(PROTOCOLS.filter(protocol => endpoints[protocol] !== undefined).map(protocol => [protocol,
     (protocol === 'gemini' || allowEmpty) && !endpoints[protocol].trim()
       ? ''
-      : checkedUrl(module, endpoints[protocol], { allowLanHttp }).replace(/\/$/, '')]));
+      : checkedUrl(module, endpoints[protocol]).replace(/\/$/, '')]));
 }
 
 /** The key as typed: absent is undefined, empty is refused. */
@@ -313,7 +313,7 @@ function fieldsOf(module, raw) {
     key: keyOf(raw),
     fields: {
       name,
-      endpoints: endpointsOf(module, raw.endpoints, { allowEmpty: isGateway, allowLanHttp: isGateway }),
+      endpoints: endpointsOf(module, raw.endpoints, { allowEmpty: isGateway }),
       models: [...new Set(models.map(model => model.trim()))],
       ...(piProvider === undefined ? {} : { piProvider }),
       ...(note === undefined ? {} : { note }),
@@ -538,8 +538,8 @@ export class ModelChannels {
     const saved = raw.channelId === undefined ? undefined : this.#find(this.#readStore().channels, raw.channelId);
     const hasRawEndpoints = raw.endpoints !== undefined && (!isObject(raw.endpoints) || Object.keys(raw.endpoints).length > 0);
     const endpoints = hasRawEndpoints
-      ? endpointsOf(this.#module, raw.endpoints, { allowEmpty: true, allowLanHttp: true })
-      : (saved?.endpoints ?? (raw.endpoints !== undefined ? endpointsOf(this.#module, raw.endpoints, { allowEmpty: true, allowLanHttp: true }) : undefined));
+      ? endpointsOf(this.#module, raw.endpoints, { allowEmpty: true })
+      : (saved?.endpoints ?? (raw.endpoints !== undefined ? endpointsOf(this.#module, raw.endpoints, { allowEmpty: true }) : undefined));
     if (!endpoints) throw bad('endpoints or channelId is required');
     const key = keyOf(raw) ?? (saved ? this.#key(saved) : undefined);
     if (!key) throw bad('listing models needs the key');
@@ -558,7 +558,7 @@ export class ModelChannels {
     let baseUrl;
     if (raw.baseUrl !== undefined) {
       if (typeof raw.baseUrl !== 'string' || raw.baseUrl.length > 2048) throw bad('baseUrl must be a string');
-      baseUrl = raw.baseUrl.trim() ? checkedUrl(this.#module, raw.baseUrl, { allowLanHttp: true }).replace(/\/$/, '') : '';
+      baseUrl = raw.baseUrl.trim() ? checkedUrl(this.#module, raw.baseUrl).replace(/\/$/, '') : '';
     } else if (saved && saved.endpoints[protocol] !== undefined) {
       baseUrl = saved.endpoints[protocol];
     } else {
